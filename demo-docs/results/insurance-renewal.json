@@ -1,0 +1,273 @@
+{
+  "mode": "live",
+  "doc_type": "insurance-renewal",
+  "job_id": "01a2ac36-a3e7-7a68-92c4-a35ca4d66d2d",
+  "type": "extract",
+  "status": "completed",
+  "usage": {
+    "pages_total": 1,
+    "pages_processed": 1,
+    "pages_succeeded": 1,
+    "pages_failed": 0,
+    "pages_discarded": 0
+  },
+  "result": {
+    "insurer_name": "SURAKSHA HEALTH INSURANCE",
+    "policy_holder_name": "R. Sharma",
+    "policy_number": "SH-8841207",
+    "policy_type": "Family Floater",
+    "renewal_due_date": "2027-01-02",
+    "premium_amount_inr": 18450,
+    "previous_premium_inr": 14200,
+    "coverage_amount_inr": 500000,
+    "required_documents": [
+      "Copy of existing policy schedule (SH-8841207)",
+      "Updated KYC proof (if address or nominee details have changed)"
+    ],
+    "contact": "renewals@suraksha-demo.example · Toll-Free Helpline: 1800-000-8841"
+  },
+  "annotations": {
+    "insurer_name": {
+      "confidence": 0.9531,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "bbox_norm": [
+            0.06544502555527672,
+            0.05347736019362185,
+            0.476089672442263,
+            0.07892582289293848
+          ],
+          "region_norm": [
+            0.06044502555527672,
+            0.04847736019362185,
+            0.481089672442263,
+            0.08392582289293848
+          ]
+        }
+      ]
+    },
+    "policy_holder_name": {
+      "confidence": 0.9587,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "bbox_norm": [
+            0.21168233896101282,
+            0.13807569846241455,
+            0.30832126004568594,
+            0.15369180039863323
+          ],
+          "region_norm": [
+            0.06044502555527672,
+            0.13307569846241454,
+            0.31332126004568595,
+            0.15869180039863323
+          ]
+        }
+      ]
+    },
+    "policy_number": {
+      "confidence": 0.975,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "bbox_norm": [
+            0.08432339831935151,
+            0.25817591941913437,
+            0.20555794850174344,
+            0.27474856264236897
+          ],
+          "region_norm": [
+            0.0793233983193515,
+            0.25317591941913437,
+            0.21055794850174345,
+            0.27974856264236897
+          ]
+        }
+      ]
+    },
+    "policy_type": {
+      "confidence": 0.9685,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "bbox_norm": [
+            0.3788260139222048,
+            0.26049080580865597,
+            0.5065569332312033,
+            0.2778420301822323
+          ],
+          "region_norm": [
+            0.37382601392220477,
+            0.25549080580865596,
+            0.5115569332312033,
+            0.2828420301822323
+          ]
+        }
+      ]
+    },
+    "renewal_due_date": {
+      "confidence": 0.964,
+      "normalized_value": "2027-01-02",
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "region_norm": [
+            0.0793233983193515,
+            0.4705441383826878,
+            0.25602090451808646,
+            0.5012599421981776
+          ]
+        }
+      ]
+    },
+    "premium_amount_inr": {
+      "confidence": 0.9884,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "bbox_norm": [
+            0.5260773217236313,
+            0.4783595412870158,
+            0.6309284919763891,
+            0.4961556682801821
+          ],
+          "region_norm": [
+            0.5210773217236313,
+            0.4733595412870158,
+            0.6359284919763891,
+            0.5011556682801821
+          ]
+        }
+      ]
+    },
+    "previous_premium_inr": {
+      "confidence": 0.9884,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "bbox_norm": [
+            0.8498807445925877,
+            0.37548915205011385,
+            0.9174827718312111,
+            0.3870566343963553
+          ],
+          "region_norm": [
+            0.8448807445925877,
+            0.37048915205011385,
+            0.9224827718312111,
+            0.3920566343963553
+          ]
+        }
+      ]
+    },
+    "coverage_amount_inr": {
+      "confidence": 0.987,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "bbox_norm": [
+            0.6733286291223193,
+            0.2604282417425967,
+            0.7814564756831948,
+            0.27466514322323454
+          ],
+          "region_norm": [
+            0.6683286291223193,
+            0.2554282417425967,
+            0.7864564756831948,
+            0.27966514322323455
+          ]
+        }
+      ]
+    },
+    "required_documents": [
+      {
+        "confidence": 0.9668,
+        "sources": [
+          {
+            "page_num": 1,
+            "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+            "filename": "insurance-renewal.pdf",
+            "bbox_norm": [
+              0.09061618950920221,
+              0.5504786924829156,
+              0.4274940099172375,
+              0.5655164202733484
+            ],
+            "region_norm": [
+              0.0856161895092022,
+              0.5454786924829156,
+              0.4324940099172375,
+              0.5705164202733484
+            ]
+          }
+        ]
+      },
+      {
+        "confidence": 0.9668,
+        "sources": [
+          {
+            "page_num": 1,
+            "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+            "filename": "insurance-renewal.pdf",
+            "bbox_norm": [
+              0.09061618950920221,
+              0.5709442383257401,
+              0.5678897709722703,
+              0.5859819661161729
+            ],
+            "region_norm": [
+              0.0856161895092022,
+              0.5659442383257401,
+              0.5728897709722703,
+              0.5909819661161729
+            ]
+          }
+        ]
+      }
+    ],
+    "contact": {
+      "confidence": 0.9114,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-a3e7-7d93-ac5c-8c839bf5c421",
+          "filename": "insurance-renewal.pdf",
+          "bbox_norm": [
+            0.20265538738942768,
+            0.6238654703872435,
+            0.7027899825073828,
+            0.6383248240318905
+          ],
+          "region_norm": [
+            0.05907157598575566,
+            0.6188654703872435,
+            0.7091634320769038,
+            0.6433248240318905
+          ]
+        }
+      ]
+    }
+  },
+  "schema_path": "schemas/insurance-renewal.schema.json",
+  "source_file": "demo-docs/insurance-renewal.pdf",
+  "fetched_at": "2026-12-25T07:59:57.505Z"
+}

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CollegeFeeCircular",
+  "description": "Extraction schema for Indian college fee or scholarship circulars (Hindi, English, or bilingual). Extract strictly what is visibly printed in the document. Use null for any absent or unreadable field; never guess.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "institution_name",
+    "circular_title",
+    "course_or_semester",
+    "student_name",
+    "deadline_date",
+    "total_amount_inr",
+    "late_fee_inr",
+    "line_items",
+    "required_documents",
+    "signature_present",
+    "contact"
+  ],
+  "properties": {
+    "institution_name": {
+      "type": ["string", "null"],
+      "description": "Official printed name of the college, institute, or university issuing the circular."
+    },
+    "circular_title": {
+      "type": ["string", "null"],
+      "description": "Title or subject heading of the fee or scholarship circular (e.g., 'Fee Submission Notice' or Hindi equivalent)."
+    },
+    "course_or_semester": {
+      "type": ["string", "null"],
+      "description": "Course, branch, and semester to which the circular applies (e.g., 'B.Tech CSE Sem 6')."
+    },
+    "student_name": {
+      "type": ["string", "null"],
+      "description": "Name of an individual student if addressed to one person. Must be null for general class/semester circulars where no student name is printed."
+    },
+    "deadline_date": {
+      "type": ["string", "null"],
+      "description": "Official last date for fee payment or form submission formatted strictly as YYYY-MM-DD. Must be null if no deadline date is printed. Never guess or infer a date."
+    },
+    "total_amount_inr": {
+      "type": ["number", "null"],
+      "description": "Total fee amount printed on the circular in Indian Rupees (numeric only, no currency symbol or commas)."
+    },
+    "late_fee_inr": {
+      "type": ["number", "null"],
+      "description": "Late fee penalty amount in Indian Rupees if explicitly printed (numeric only). Null if not specified."
+    },
+    "line_items": {
+      "type": "array",
+      "description": "Individual fee components listed in the fee breakdown table or text (e.g., Tuition fee, Exam fee, Library fee).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "amount_inr"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Printed name of the fee line item (preserve Hindi/English label clearly)."
+          },
+          "amount_inr": {
+            "type": ["number", "null"],
+            "description": "Numeric amount in INR for this line item."
+          }
+        }
+      }
+    },
+    "required_documents": {
+      "type": "array",
+      "description": "List of documents students must attach or submit along with the fee payment (e.g., previous semester marks memo, income certificate).",
+      "items": {
+        "type": "string"
+      }
+    },
+    "signature_present": {
+      "type": "boolean",
+      "description": "True ONLY if a handwritten or digital signature mark is visibly present inside the signature area. False if the signature block is blank, empty, dotted, or missing."
+    },
+    "contact": {
+      "type": ["string", "null"],
+      "description": "Printed office email, phone number, or desk/room contact for queries."
+    }
+  }
+}

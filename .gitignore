@@ -1,0 +1,32 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+
+# env files (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+
+# logs & OS
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+*.pem
+
+# design-loop transient captures
+.design-loop/shots/
+.design-loop/ref/
+
+# audio spike temp outputs
+/demo-docs/results/audio/*.wav
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

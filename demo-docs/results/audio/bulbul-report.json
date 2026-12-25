@@ -1,0 +1,20 @@
+{
+  "mode": "live",
+  "model": "bulbul:v4-flash",
+  "results": [
+    {
+      "language_code": "hi-IN",
+      "language": "Hindi",
+      "status": "ok",
+      "file": "demo-docs/results/audio/sample-hi-IN.wav",
+      "bytes": 324620
+    },
+    {
+      "language_code": "te-IN",
+      "language": "Telugu",
+      "status": "ok",
+      "file": "demo-docs/results/audio/sample-te-IN.wav",
+      "bytes": 444572
+    }
+  ]
+}

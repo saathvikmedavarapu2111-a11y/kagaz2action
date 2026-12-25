@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InsuranceRenewal",
+  "description": "Extraction schema for Indian health or general insurance renewal notices. Extract strictly printed values including both current and previous year premiums so premium jumps can be verified. Use null for absent fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "insurer_name",
+    "policy_holder_name",
+    "policy_number",
+    "policy_type",
+    "renewal_due_date",
+    "premium_amount_inr",
+    "previous_premium_inr",
+    "coverage_amount_inr",
+    "required_documents",
+    "contact"
+  ],
+  "properties": {
+    "insurer_name": {
+      "type": ["string", "null"],
+      "description": "Printed name of the insurance company issuing the renewal notice."
+    },
+    "policy_holder_name": {
+      "type": ["string", "null"],
+      "description": "Printed name of the primary policy holder / proposer."
+    },
+    "policy_number": {
+      "type": ["string", "null"],
+      "description": "Exact policy number or certificate ID (e.g., 'SH-8841207')."
+    },
+    "policy_type": {
+      "type": ["string", "null"],
+      "description": "Plan or policy category printed on the notice (e.g., 'Family Floater')."
+    },
+    "renewal_due_date": {
+      "type": ["string", "null"],
+      "description": "Policy renewal expiry or last payment date formatted strictly as YYYY-MM-DD. Null if not printed; never guess."
+    },
+    "premium_amount_inr": {
+      "type": ["number", "null"],
+      "description": "Current renewal total premium amount payable in INR (numeric only)."
+    },
+    "previous_premium_inr": {
+      "type": ["number", "null"],
+      "description": "Previous policy year's premium amount printed for comparison in INR (numeric only). Null if not mentioned."
+    },
+    "coverage_amount_inr": {
+      "type": ["number", "null"],
+      "description": "Sum insured / total coverage amount in INR (numeric only, e.g., 500000 for ₹5,00,000)."
+    },
+    "required_documents": {
+      "type": "array",
+      "description": "List of documents required for renewal (e.g., KYC update, previous policy copy), or empty array if none listed.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "contact": {
+      "type": ["string", "null"],
+      "description": "Renewal helpline, support email, or agent/branch contact printed on the notice."
+    }
+  }
+}

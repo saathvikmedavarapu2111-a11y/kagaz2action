@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UtilityBill",
+  "description": "Extraction schema for Indian electricity, water, or gas utility bills. Extract strictly printed values including every line item charge so sum-vs-total discrepancies can be verified deterministically. Use null for missing fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider_name",
+    "consumer_name",
+    "account_number",
+    "bill_period",
+    "due_date",
+    "total_amount_inr",
+    "late_fee_inr",
+    "units_consumed",
+    "line_items",
+    "contact"
+  ],
+  "properties": {
+    "provider_name": {
+      "type": ["string", "null"],
+      "description": "Name of the utility distribution company printed at the top of the bill."
+    },
+    "consumer_name": {
+      "type": ["string", "null"],
+      "description": "Full printed name of the billed consumer or account holder."
+    },
+    "account_number": {
+      "type": ["string", "null"],
+      "description": "Consumer account number, service connection ID, or CA number as printed."
+    },
+    "bill_period": {
+      "type": ["string", "null"],
+      "description": "Billing cycle period as printed (e.g., 'Nov–Dec 2026')."
+    },
+    "due_date": {
+      "type": ["string", "null"],
+      "description": "Payment due date formatted strictly as YYYY-MM-DD. Null if absent; never guess."
+    },
+    "total_amount_inr": {
+      "type": ["number", "null"],
+      "description": "Printed Total Payable Amount shown on the bill in INR (numeric only). Do NOT recompute or fix arithmetic mismatches — extract the exact printed total."
+    },
+    "late_fee_inr": {
+      "type": ["number", "null"],
+      "description": "Late payment surcharge or penalty amount in INR if explicitly printed. Null if not printed."
+    },
+    "units_consumed": {
+      "type": ["number", "null"],
+      "description": "Total consumption units (e.g., kWh) billed during the cycle (numeric only)."
+    },
+    "line_items": {
+      "type": "array",
+      "description": "Every individual charge row inside the bill breakdown table (e.g., Energy charges, Fixed charges, Electricity duty, Meter rent). Do not omit small charges or add synthetic rows.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "amount_inr"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Exact label of the charge item."
+          },
+          "amount_inr": {
+            "type": ["number", "null"],
+            "description": "Printed numeric amount in INR for this charge item."
+          }
+        }
+      }
+    },
+    "contact": {
+      "type": ["string", "null"],
+      "description": "Customer care phone number, helpline, or email printed on the bill."
+    }
+  }
+}

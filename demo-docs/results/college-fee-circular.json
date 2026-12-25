@@ -1,0 +1,403 @@
+{
+  "mode": "live",
+  "doc_type": "college-fee-circular",
+  "job_id": "01a2ac36-53bb-7c81-8581-d38aa143b84a",
+  "type": "extract",
+  "status": "completed",
+  "usage": {
+    "pages_total": 1,
+    "pages_processed": 1,
+    "pages_succeeded": 1,
+    "pages_failed": 0,
+    "pages_discarded": 0
+  },
+  "result": {
+    "institution_name": "SHREE VIDYA INSTITUTE OF TECHNOLOGY",
+    "circular_title": "शुल्क जमा करने की सूचना / Fee Submission Circular (B.Tech CSE Sem 6)",
+    "course_or_semester": "B.Tech CSE Sem 6",
+    "student_name": null,
+    "deadline_date": "2027-01-10",
+    "total_amount_inr": 45500,
+    "late_fee_inr": 500,
+    "line_items": [
+      {
+        "label": "Tuition Fee (शिक्षण शुल्क)",
+        "amount_inr": 42000
+      },
+      {
+        "label": "Examination Fee (परीक्षा शुल्क)",
+        "amount_inr": 2500
+      },
+      {
+        "label": "Library Fee (पुस्तकालय शुल्क)",
+        "amount_inr": 1000
+      }
+    ],
+    "required_documents": [
+      "Previous semester marks memo",
+      "Income certificate (आय प्रमाण पत्र — applicable for scholarship / fee concession)"
+    ],
+    "signature_present": false,
+    "contact": "Accounts Office, Room 104, Admin Block · Email: accounts@svit-demo.edu.in · Phone: +91-00000-11204"
+  },
+  "annotations": {
+    "institution_name": {
+      "confidence": 0.9566,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+          "filename": "college-fee-circular.pdf",
+          "bbox_norm": [
+            0.22917557958033224,
+            0.05347736019362185,
+            0.7698159581761295,
+            0.07892582289293848
+          ],
+          "region_norm": [
+            0.22376917579437428,
+            0.04847736019362185,
+            0.7752223619620875,
+            0.08392582289293848
+          ]
+        }
+      ]
+    },
+    "circular_title": {
+      "confidence": 0.79,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+          "filename": "college-fee-circular.pdf",
+          "bbox_norm": [
+            0.08935763127123207,
+            0.2089710185079726,
+            0.7398228343342338,
+            0.22863573946469243
+          ],
+          "region_norm": [
+            0.08258938733485659,
+            0.20397101850797258,
+            0.7729502688451559,
+            0.23363573946469243
+          ]
+        }
+      ]
+    },
+    "course_or_semester": {
+      "confidence": 0.9749,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+          "filename": "college-fee-circular.pdf",
+          "bbox_norm": [
+            0.6766913457071869,
+            0.599507021640091,
+            0.8324755216967216,
+            0.6168582462984052
+          ],
+          "region_norm": [
+            0.6716913457071869,
+            0.594507021640091,
+            0.8374755216967216,
+            0.6218582462984052
+          ]
+        }
+      ]
+    },
+    "student_name": {
+      "confidence": 0,
+      "sources": []
+    },
+    "deadline_date": {
+      "confidence": 0.9633,
+      "normalized_value": "2027-01-10",
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+          "filename": "college-fee-circular.pdf",
+          "region_norm": [
+            0.0793233983193515,
+            0.5945960022779042,
+            0.20432405501825932,
+            0.624260723234624
+          ]
+        }
+      ]
+    },
+    "total_amount_inr": {
+      "confidence": 0.9884,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+          "filename": "college-fee-circular.pdf",
+          "bbox_norm": [
+            0.849330125564845,
+            0.5276460361617311,
+            0.9174833864103699,
+            0.5392135187927105
+          ],
+          "region_norm": [
+            0.844330125564845,
+            0.5226460361617311,
+            0.9224833864103699,
+            0.5442135187927105
+          ]
+        }
+      ]
+    },
+    "late_fee_inr": {
+      "confidence": 0.9915,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+          "filename": "college-fee-circular.pdf",
+          "bbox_norm": [
+            0.38049754277411535,
+            0.5995960022779042,
+            0.42983552268208886,
+            0.619260723234624
+          ],
+          "region_norm": [
+            0.37549754277411534,
+            0.5945960022779042,
+            0.43483552268208886,
+            0.624260723234624
+          ]
+        }
+      ]
+    },
+    "line_items": [
+      {
+        "label": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+              "filename": "college-fee-circular.pdf",
+              "bbox_norm": [
+                0.15228554035056852,
+                0.42056696668564914,
+                0.3267944918376457,
+                0.4356046944760819
+              ],
+              "region_norm": [
+                0.1472855403505685,
+                0.41556696668564913,
+                0.3317944918376457,
+                0.4406046944760819
+              ]
+            }
+          ]
+        },
+        "amount_inr": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+              "filename": "college-fee-circular.pdf",
+              "bbox_norm": [
+                0.8583760122961474,
+                0.4217086825170842,
+                0.9174778556006796,
+                0.43517395501138945
+              ],
+              "region_norm": [
+                0.8533760122961473,
+                0.4167086825170842,
+                0.9224778556006796,
+                0.44017395501138945
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "label": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+              "filename": "college-fee-circular.pdf",
+              "bbox_norm": [
+                0.15228554035056852,
+                0.45526941372437346,
+                0.36346004280641836,
+                0.4703071417995443
+              ],
+              "region_norm": [
+                0.1472855403505685,
+                0.45026941372437346,
+                0.36846004280641836,
+                0.4753071417995443
+              ]
+            }
+          ]
+        },
+        "amount_inr": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+              "filename": "college-fee-circular.pdf",
+              "bbox_norm": [
+                0.8682281696948639,
+                0.4564111298405466,
+                0.9174797053792354,
+                0.4698764023348518
+              ],
+              "region_norm": [
+                0.8632281696948639,
+                0.4514111298405466,
+                0.9224797053792354,
+                0.4748764023348518
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "label": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+              "filename": "college-fee-circular.pdf",
+              "bbox_norm": [
+                0.15228554035056852,
+                0.48997186104783585,
+                0.3483913741573155,
+                0.5050095891230068
+              ],
+              "region_norm": [
+                0.1472855403505685,
+                0.48497186104783585,
+                0.35339137415731553,
+                0.5100095891230068
+              ]
+            }
+          ]
+        },
+        "amount_inr": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+              "filename": "college-fee-circular.pdf",
+              "bbox_norm": [
+                0.8682281696948639,
+                0.49111357716400894,
+                0.9174797053792354,
+                0.5045788496583142
+              ],
+              "region_norm": [
+                0.8632281696948639,
+                0.48611357716400894,
+                0.9224797053792354,
+                0.5095788496583142
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "required_documents": [
+      {
+        "confidence": 0.9668,
+        "sources": [
+          {
+            "page_num": 1,
+            "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+            "filename": "college-fee-circular.pdf",
+            "bbox_norm": [
+              0.09061618950920221,
+              0.6755187283599087,
+              0.5445346932653609,
+              0.6911348305808653
+            ],
+            "region_norm": [
+              0.0856161895092022,
+              0.6705187283599087,
+              0.5495346932653609,
+              0.6961348305808653
+            ]
+          }
+        ]
+      },
+      {
+        "confidence": 0.9668,
+        "sources": [
+          {
+            "page_num": 1,
+            "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+            "filename": "college-fee-circular.pdf",
+            "bbox_norm": [
+              0.09061618950920221,
+              0.6968740805808653,
+              0.6873739042614412,
+              0.7124901825170841
+            ],
+            "region_norm": [
+              0.08464861236167982,
+              0.6918740805808653,
+              0.6933414814089636,
+              0.7174901825170841
+            ]
+          }
+        ]
+      }
+    ],
+    "signature_present": {
+      "confidence": 0.9991,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+          "filename": "college-fee-circular.pdf",
+          "region_norm": [
+            0.6482310283672649,
+            0.8639848721526194,
+            0.9174081538598522,
+            0.8878658516514805
+          ]
+        }
+      ]
+    },
+    "contact": {
+      "confidence": 0.79,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-53bc-71ac-b037-3650887a045c",
+          "filename": "college-fee-circular.pdf",
+          "bbox_norm": [
+            0.18009966492481086,
+            0.7324218439635534,
+            0.9007963214121466,
+            0.7468811976082003
+          ],
+          "region_norm": [
+            0.05709151259670802,
+            0.7274218439635534,
+            0.9091498343707153,
+            0.7518811976082003
+          ]
+        }
+      ]
+    }
+  },
+  "schema_path": "schemas/college-fee-circular.schema.json",
+  "source_file": "demo-docs/college-fee-circular.pdf",
+  "fetched_at": "2026-12-25T07:59:43.209Z"
+}

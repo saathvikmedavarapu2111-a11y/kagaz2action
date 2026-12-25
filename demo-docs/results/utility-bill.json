@@ -1,0 +1,397 @@
+{
+  "mode": "live",
+  "doc_type": "utility-bill",
+  "job_id": "01a2ac36-83d5-72c4-a57b-b54a46f42b87",
+  "type": "extract",
+  "status": "completed",
+  "usage": {
+    "pages_total": 1,
+    "pages_processed": 1,
+    "pages_succeeded": 1,
+    "pages_failed": 0,
+    "pages_discarded": 0
+  },
+  "result": {
+    "provider_name": "CITY POWER DISTRIBUTION",
+    "consumer_name": "A. Kumar",
+    "account_number": "104882736",
+    "bill_period": "Nov–Dec 2026",
+    "due_date": "2026-12-28",
+    "total_amount_inr": 2650,
+    "late_fee_inr": null,
+    "units_consumed": 412,
+    "line_items": [
+      {
+        "label": "Energy Charges",
+        "amount_inr": 1840
+      },
+      {
+        "label": "Fixed Charges",
+        "amount_inr": 320
+      },
+      {
+        "label": "Electricity Duty",
+        "amount_inr": 150
+      },
+      {
+        "label": "Meter Rent",
+        "amount_inr": 90
+      }
+    ],
+    "contact": "billing@citypower-demo.example · Helpline: 1800-000-2026"
+  },
+  "annotations": {
+    "provider_name": {
+      "confidence": 0.9557,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+          "filename": "utility-bill.pdf",
+          "bbox_norm": [
+            0.06544502555527672,
+            0.05347736019362185,
+            0.40808767942299895,
+            0.07892582289293848
+          ],
+          "region_norm": [
+            0.06044502555527672,
+            0.04847736019362185,
+            0.41308767942299895,
+            0.08392582289293848
+          ]
+        }
+      ]
+    },
+    "consumer_name": {
+      "confidence": 0.9784,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+          "filename": "utility-bill.pdf",
+          "bbox_norm": [
+            0.39491196049509864,
+            0.16852684453302955,
+            0.4706835542584089,
+            0.18147422181093387
+          ],
+          "region_norm": [
+            0.38991196049509863,
+            0.16352684453302954,
+            0.4756835542584089,
+            0.18647422181093387
+          ]
+        }
+      ]
+    },
+    "account_number": {
+      "confidence": 0.9767,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+          "filename": "utility-bill.pdf",
+          "bbox_norm": [
+            0.3854531156347535,
+            0.19255161560364462,
+            0.470696158366766,
+            0.20549899316628695
+          ],
+          "region_norm": [
+            0.3804531156347535,
+            0.1875516156036446,
+            0.475696158366766,
+            0.21049899316628695
+          ]
+        }
+      ]
+    },
+    "bill_period": {
+      "confidence": 0.9717,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+          "filename": "utility-bill.pdf",
+          "bbox_norm": [
+            0.8013082649116748,
+            0.16852684453302955,
+            0.9149656553552709,
+            0.18147422181093387
+          ],
+          "region_norm": [
+            0.7963082649116748,
+            0.16352684453302954,
+            0.9199656553552709,
+            0.18647422181093387
+          ]
+        }
+      ]
+    },
+    "due_date": {
+      "confidence": 0.9624,
+      "normalized_value": "2026-12-28",
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+          "filename": "utility-bill.pdf",
+          "region_norm": [
+            0.8057671222569177,
+            0.21157638695899764,
+            0.9199530637318115,
+            0.23452376423690197
+          ]
+        }
+      ]
+    },
+    "total_amount_inr": {
+      "confidence": 0.9899,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+          "filename": "utility-bill.pdf",
+          "bbox_norm": [
+            0.8591822825608231,
+            0.5347644869020499,
+            0.9174852361889257,
+            0.5463319695330294
+          ],
+          "region_norm": [
+            0.8541822825608231,
+            0.5297644869020499,
+            0.9224852361889258,
+            0.5513319695330294
+          ]
+        }
+      ]
+    },
+    "late_fee_inr": {
+      "confidence": 0,
+      "sources": []
+    },
+    "units_consumed": {
+      "confidence": 0.9915,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+          "filename": "utility-bill.pdf",
+          "bbox_norm": [
+            0.848661516601608,
+            0.2406011580296127,
+            0.8770758643131916,
+            0.25354853559225504
+          ],
+          "region_norm": [
+            0.843661516601608,
+            0.2356011580296127,
+            0.9199616609934776,
+            0.25854853559225505
+          ]
+        }
+      ]
+    },
+    "line_items": [
+      {
+        "label": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+              "filename": "utility-bill.pdf",
+              "bbox_norm": [
+                0.15267884000130352,
+                0.36183974800683366,
+                0.26673304197654185,
+                0.37687747608200445
+              ],
+              "region_norm": [
+                0.14767884000130352,
+                0.35683974800683366,
+                0.27173304197654186,
+                0.38187747608200445
+              ]
+            }
+          ]
+        },
+        "amount_inr": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+              "filename": "utility-bill.pdf",
+              "bbox_norm": [
+                0.8682281696948639,
+                0.36298146383826874,
+                0.9174797053792354,
+                0.376446736332574
+              ],
+              "region_norm": [
+                0.8632281696948639,
+                0.35798146383826873,
+                0.9224797053792354,
+                0.381446736332574
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "label": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+              "filename": "utility-bill.pdf",
+              "bbox_norm": [
+                0.15267884000130352,
+                0.4054402588268792,
+                0.25528015476171817,
+                0.420477986617312
+              ],
+              "region_norm": [
+                0.14767884000130352,
+                0.40044025882687917,
+                0.2602801547617182,
+                0.425477986617312
+              ]
+            }
+          ]
+        },
+        "amount_inr": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+              "filename": "utility-bill.pdf",
+              "bbox_norm": [
+                0.887932471201922,
+                0.40658197465831425,
+                0.917483392854188,
+                0.42004724715261954
+              ],
+              "region_norm": [
+                0.882932471201922,
+                0.40158197465831424,
+                0.922483392854188,
+                0.42504724715261955
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "label": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+              "filename": "utility-bill.pdf",
+              "bbox_norm": [
+                0.15267884000130352,
+                0.4490407693621867,
+                0.26485144988761744,
+                0.4640784974373575
+              ],
+              "region_norm": [
+                0.14767884000130352,
+                0.44404076936218667,
+                0.26985144988761745,
+                0.4690784974373575
+              ]
+            }
+          ]
+        },
+        "amount_inr": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+              "filename": "utility-bill.pdf",
+              "bbox_norm": [
+                0.887932471201922,
+                0.4501824854783599,
+                0.917483392854188,
+                0.46364775797266505
+              ],
+              "region_norm": [
+                0.882932471201922,
+                0.44518248547835987,
+                0.922483392854188,
+                0.46864775797266506
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "label": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+              "filename": "utility-bill.pdf",
+              "bbox_norm": [
+                0.15267884000130352,
+                0.4926412801822322,
+                0.23549940137935965,
+                0.507679007972665
+              ],
+              "region_norm": [
+                0.14767884000130352,
+                0.4876412801822322,
+                0.24049940137935966,
+                0.512679007972665
+              ]
+            }
+          ]
+        },
+        "amount_inr": {
+          "confidence": 0.9668,
+          "sources": [
+            {
+              "page_num": 1,
+              "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+              "filename": "utility-bill.pdf",
+              "bbox_norm": [
+                0.8977846157130022,
+                0.4937829960136673,
+                0.9174852301478462,
+                0.5072482685079726
+              ],
+              "region_norm": [
+                0.8927846157130022,
+                0.4887829960136673,
+                0.9224852301478462,
+                0.5122482685079726
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "contact": {
+      "confidence": 0.6789,
+      "sources": [
+        {
+          "page_num": 1,
+          "document_id": "01a2ac36-83d5-75cf-968b-fd629b70c29f",
+          "filename": "utility-bill.pdf"
+        }
+      ]
+    }
+  },
+  "schema_path": "schemas/utility-bill.schema.json",
+  "source_file": "demo-docs/utility-bill.pdf",
+  "fetched_at": "2026-12-25T07:59:51.674Z"
+}

@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --bg-hero: #211d18;
+  --bg-canvas: #fdfbf7;
+  --bg-paper: #f3eee4;
+  --ink-primary: #181512;
+  --ink-secondary: #575046;
+  --ink-inverse: #fdfbf7;
+  --border-hairline: #e0d8cb;
+  --border-strong: #c7bdae;
+  --accent-stamp: #b43628;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-telugu), "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", Menlo, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+body {
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+section[id] {
+  scroll-margin-top: 84px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-stamp);
+  outline-offset: 3px;
+}
+
+/* Smooth single-direction transition for active doc switches (never gates visibility) */
+@keyframes sheetSettle {
+  from {
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sheet-settle {
+  animation: sheetSettle 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-settle {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
