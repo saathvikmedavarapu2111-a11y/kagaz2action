@@ -27,6 +27,9 @@ yarn-error.log*
 # audio spike temp outputs
 /demo-docs/results/audio/*.wav
 
+# local persistence & web context cache
+/.data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

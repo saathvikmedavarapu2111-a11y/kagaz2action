@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "spike:extract": "tsx scripts/spike-extract.ts",
     "spike:bulbul": "tsx scripts/spike-bulbul.ts",
-    "gen:docs": "python3 scripts/generate_demo_docs.py"
+    "gen:docs": "python3 scripts/generate_demo_docs.py",
+    "test": "tsx --test tests/day2.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

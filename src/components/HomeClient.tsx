@@ -2,12 +2,15 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { DocumentChat } from "@/components/DocumentChat";
+import { WebContextCard } from "@/components/WebContextCard";
 import { DEMO_DOCS, type DemoDocMeta } from "@/lib/demo-catalog";
 import type {
   DocTypeId,
   FieldAnnotation,
   SarvamExtractResultEnvelope,
 } from "@/lib/sarvam/types";
+import type { WebContextResult } from "@/lib/web-context/types";
 
 interface HomeClientProps {
   apiConfigured: boolean;
@@ -179,12 +182,42 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
     name: string;
     sizeKb: string;
   } | null>(null);
+  const [webContextByDoc, setWebContextByDoc] = useState<
+    Partial<Record<DocTypeId, WebContextResult>>
+  >({});
+  const [webLoadingDoc, setWebLoadingDoc] = useState<DocTypeId | null>(null);
+  const [webErrorByDoc, setWebErrorByDoc] = useState<
+    Partial<Record<DocTypeId, string>>
+  >({});
 
   const heroBgRef = useRef<HTMLDivElement | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
 
   const activeDoc: DemoDocMeta = DEMO_DOCS[activeIndex];
   const activeResult = resultsByDoc[activeDoc.id] ?? null;
+  const activeWebContext = webContextByDoc[activeDoc.id] ?? null;
+  const activeWebError = webErrorByDoc[activeDoc.id] ?? null;
+
+  // Check cached Web Context quietly when switching documents (never wastes API calls)
+  useEffect(() => {
+    if (webContextByDoc[activeDoc.id]) return;
+    let cancelled = false;
+    fetch(`/api/web-context?doc=${activeDoc.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data || !data.status) return;
+        setWebContextByDoc((prev) => ({
+          ...prev,
+          [activeDoc.id]: data as WebContextResult,
+        }));
+      })
+      .catch(() => {
+        // Ignore silent cache lookup error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDoc.id, webContextByDoc]);
 
   useEffect(() => {
     let rafId = 0;
@@ -267,6 +300,34 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
       });
     } finally {
       setLoadingDoc(null);
+    }
+  };
+
+  const handleFetchWebContext = async (refresh = false) => {
+    const docId = activeDoc.id;
+    setWebLoadingDoc(docId);
+    setWebErrorByDoc((prev) => ({ ...prev, [docId]: undefined }));
+    try {
+      const res = await fetch("/api/web-context", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ doc: docId, refresh }),
+      });
+      const data = (await res.json()) as WebContextResult & { error?: string };
+      if (!res.ok && !data.status) {
+        throw new Error(data.error ?? "Could not fetch official web context.");
+      }
+      setWebContextByDoc((prev) => ({ ...prev, [docId]: data }));
+    } catch (err) {
+      setWebErrorByDoc((prev) => ({
+        ...prev,
+        [docId]:
+          err instanceof Error
+            ? err.message
+            : "Could not check official sources right now.",
+      }));
+    } finally {
+      setWebLoadingDoc(null);
     }
   };
 
@@ -561,7 +622,7 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
               <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#F3EEE4]/85 md:col-span-4">
                 {activeDoc.shortLabel}
               </p>
-              <p className="text-[14px] leading-[1.5] text-[#FDFBF7]/95 md:col-span-8 md:text-right">
+              <p className="text-[14px] leading-[1.5] text-[#FDFBF7]/95 md:col-span-8 md:pr-36 md:text-right">
                 {activeDoc.heroSummary}
               </p>
             </div>
@@ -862,6 +923,14 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                     </details>
                   </div>
                 )}
+
+                <WebContextCard
+                  docTitle={activeDoc.title}
+                  loading={webLoadingDoc === activeDoc.id}
+                  result={activeWebContext}
+                  error={activeWebError}
+                  onFetch={(refresh) => void handleFetchWebContext(refresh)}
+                />
               </div>
             </div>
           </div>
@@ -1019,6 +1088,13 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
           </div>
         </div>
       )}
+      {/* Cozy floating document assistant */}
+      <DocumentChat
+        activeDoc={activeDoc}
+        hasWebContext={Boolean(
+          activeWebContext && activeWebContext.findings.length > 0
+        )}
+      />
     </div>
   );
 }
