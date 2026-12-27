@@ -36,7 +36,7 @@ export interface WebContextResult {
   status: WebContextStatus;
   doc_type: DocTypeId;
   organisation: string | null;
-  provider: "tavily" | "brave" | null;
+  provider: "sarvam-managed-agents" | "tavily" | "brave" | null;
   queries: string[];
   findings: WebContextFinding[];
   conflicts: WebConflict[];

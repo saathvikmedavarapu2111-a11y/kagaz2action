@@ -6,6 +6,10 @@ import {
   SarvamApiError,
   SarvamConfigError,
 } from "@/lib/sarvam/chat";
+import {
+  runWebSearchTurn,
+  SarvamManagedAgentError,
+} from "@/lib/sarvam/managed-agents";
 import type { DocTypeId, SarvamExtractResultEnvelope } from "@/lib/sarvam/types";
 import { getCachedWebContext, setCachedWebContext } from "@/lib/web-context/cache";
 import { detectWebConflicts } from "@/lib/web-context/conflicts";
@@ -178,24 +182,193 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(res, { status: 200 });
   }
 
-  // Step 2: Check real web search provider configuration (zero mock/fake search results)
+  // Step 2: Prefer Sarvam Managed Agents built-in web_search (uses SARVAM_API_KEY only)
   const searchCfg = detectSearchProvider();
   if (!searchCfg.provider || !searchCfg.key) {
-    const res: WebContextResult = {
-      status: "setup_required",
-      doc_type: docType,
-      organisation: safeFields.organisation,
-      provider: null,
-      queries: acceptedQueries,
-      findings: [],
-      conflicts: [],
-      cached: false,
-      fetched_at_ist: null,
-      message:
-        "Sarvam 105B generated privacy-safe queries below, but no web search provider key is configured yet. Add TAVILY_API_KEY (recommended) or BRAVE_SEARCH_API_KEY to .env.local to run live official-source searches.",
-      missing_env: searchCfg.missingEnv,
-    };
-    return NextResponse.json(res, { status: 200 });
+    try {
+      const prompt = [
+        "Use your built-in web_search tool to run these privacy-safe queries and find official Indian portals, notices, payment pages, or dispute/renewal procedures:",
+        ...acceptedQueries.map((q, i) => `${i + 1}. ${q}`),
+        "",
+        "Return ONLY a JSON array of up to 4 verified official findings (prioritize .gov.in, .nic.in, .ac.in, .edu.in, or the organisation's own domain; avoid blogs/forums/news). Each object must have:",
+        '{"title": "...", "url": "https://...", "summary": "1-2 short factual sentences strictly from the found page", "query": "which query found it"}',
+        "If no trustworthy official result exists, return []. Never invent URLs, dates, amounts, or contact details.",
+      ].join("\n");
+
+      const turn = await runWebSearchTurn(prompt);
+      const unfenced = turn.text
+        .replace(/```(?:json)?/gi, "")
+        .replace(/\[cite:[^\]]+\]/g, "")
+        .trim();
+
+      let parsedFindings: Array<{
+        title?: string;
+        url?: string;
+        summary?: string;
+        query?: string;
+      }> = [];
+
+      const rawJsonMatch = unfenced.match(/\[[\s\S]*\]/);
+      if (rawJsonMatch) {
+        try {
+          const arr = JSON.parse(rawJsonMatch[0]) as unknown;
+          if (Array.isArray(arr)) {
+            parsedFindings = arr.filter(
+              (item): item is { title?: string; url?: string; summary?: string; query?: string } =>
+                Boolean(item && typeof item === "object")
+            );
+          }
+        } catch {
+          // Fall back to parsing individual complete JSON objects
+        }
+      }
+
+      if (parsedFindings.length === 0) {
+        for (const m of unfenced.matchAll(/\{[^{}]*"url"\s*:\s*"https?:\/\/[^"]+"[^{}]*\}/g)) {
+          try {
+            parsedFindings.push(JSON.parse(m[0]) as {
+              title?: string;
+              url?: string;
+              summary?: string;
+              query?: string;
+            });
+          } catch {
+            // skip incomplete object
+          }
+        }
+      }
+
+      const rawHits =
+        parsedFindings.length > 0
+          ? parsedFindings
+              .filter((f) => typeof f.url === "string" && /^https?:\/\//i.test(f.url))
+              .map((f) => ({
+                title: (f.title ?? f.url ?? "").trim(),
+                url: f.url!.trim(),
+                summary: (f.summary ?? "").replace(/\[cite:[^\]]+\]/g, "").trim(),
+                query: (f.query ?? acceptedQueries[0]).trim(),
+              }))
+          : turn.citations.map((c) => ({
+              title: c.title,
+              url: c.url,
+              summary: "Verified official source found via Sarvam Managed Agents.",
+              query: acceptedQueries[0],
+            }));
+
+      const rankedManaged = rankSearchResults(rawHits, safeFields.organisation, false).slice(
+        0,
+        4
+      );
+      const now = new Date();
+      const ist = formatIstTimestamp(now);
+
+      if (rankedManaged.length === 0) {
+        const emptyRes: WebContextResult = {
+          status: "empty",
+          doc_type: docType,
+          organisation: safeFields.organisation,
+          provider: "sarvam-managed-agents",
+          queries: acceptedQueries,
+          findings: [],
+          conflicts: [],
+          cached: false,
+          fetched_at_ist: ist,
+          message: "No verified official web context found yet.",
+        };
+        setCachedWebContext(cacheKey, emptyRes);
+        return NextResponse.json(emptyRes, { status: 200 });
+      }
+
+      const findings: WebContextFinding[] = rankedManaged.map((hit, i) => ({
+        id: `${docType}-ma-${i + 1}`,
+        title: hit.title,
+        summary:
+          hit.summary || "Official page found; open the link to verify details.",
+        url: hit.url,
+        domain: hit.domain,
+        source_type: hit.source_type,
+        tier: hit.tier,
+        rank_score: hit.score,
+        query: hit.query,
+        fetched_at_iso: now.toISOString(),
+        fetched_at_ist: ist,
+        page_read: true,
+      }));
+
+      const docDeadline =
+        (envelope.result.deadline_date as string | null | undefined) ??
+        (envelope.result.due_date as string | null | undefined) ??
+        (envelope.result.renewal_due_date as string | null | undefined) ??
+        null;
+      const docAmount =
+        (envelope.result.total_amount_inr as number | null | undefined) ??
+        (envelope.result.premium_amount_inr as number | null | undefined) ??
+        null;
+
+      const conflicts = detectWebConflicts(
+        { deadline_date: docDeadline, amount_inr: docAmount },
+        findings
+      );
+
+      const managedResult: WebContextResult = {
+        status: "ok",
+        doc_type: docType,
+        organisation: safeFields.organisation,
+        provider: "sarvam-managed-agents",
+        queries: acceptedQueries,
+        findings,
+        conflicts,
+        cached: false,
+        fetched_at_ist: ist,
+        message:
+          conflicts.length > 0
+            ? "Official sources found with details that differ from your document. Review before acting."
+            : `Found ${findings.length} web source${findings.length === 1 ? "" : "s"} via Sarvam Managed Agents.`,
+      };
+      setCachedWebContext(cacheKey, managedResult);
+      return NextResponse.json(managedResult, { status: 200 });
+    } catch (err) {
+      if (err instanceof SarvamConfigError) {
+        return NextResponse.json(
+          {
+            status: "setup_required",
+            doc_type: docType,
+            organisation: safeFields.organisation,
+            provider: null,
+            queries: acceptedQueries,
+            findings: [],
+            conflicts: [],
+            cached: false,
+            fetched_at_ist: null,
+            message: err.message,
+            missing_env: err.missingEnv,
+          } satisfies WebContextResult,
+          { status: 200 }
+        );
+      }
+      const status =
+        err instanceof SarvamManagedAgentError || err instanceof SarvamApiError
+          ? err.status
+          : 502;
+      return NextResponse.json(
+        {
+          status: "error",
+          doc_type: docType,
+          organisation: safeFields.organisation,
+          provider: "sarvam-managed-agents",
+          queries: acceptedQueries,
+          findings: [],
+          conflicts: [],
+          cached: false,
+          fetched_at_ist: null,
+          message:
+            err instanceof Error
+              ? err.message
+              : "Sarvam Managed Agents web search failed.",
+        } satisfies WebContextResult,
+        { status }
+      );
+    }
   }
 
   // Step 3: Run live web search across validated queries

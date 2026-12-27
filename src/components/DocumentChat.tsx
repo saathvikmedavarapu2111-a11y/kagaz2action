@@ -13,9 +13,19 @@ interface UiMessage {
   error?: boolean;
 }
 
+interface UploadedChatContext {
+  id: string;
+  filename: string;
+  docType: DocTypeId;
+  title: string;
+  anomalySentence: string;
+  nextAction: string;
+}
+
 interface DocumentChatProps {
   activeDoc: DemoDocMeta;
   hasWebContext: boolean;
+  uploadedDoc?: UploadedChatContext | null;
 }
 
 const CHAT_HEADERS: Record<DocTypeId, string> = {
@@ -139,19 +149,31 @@ function ChatPaperIcon() {
   );
 }
 
-export function DocumentChat({ activeDoc, hasWebContext }: DocumentChatProps) {
+export function DocumentChat({
+  activeDoc,
+  hasWebContext,
+  uploadedDoc = null,
+}: DocumentChatProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
-  const [historyByDoc, setHistoryByDoc] = useState<
-    Partial<Record<DocTypeId, UiMessage[]>>
+  const [historyByKey, setHistoryByKey] = useState<
+    Record<string, UiMessage[]>
   >({});
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const messages = historyByDoc[activeDoc.id] ?? [];
+  const contextKey = uploadedDoc ? `up:${uploadedDoc.id}` : `demo:${activeDoc.id}`;
+  const effectiveDocType: DocTypeId = uploadedDoc ? uploadedDoc.docType : activeDoc.id;
+  const headerTitle = uploadedDoc
+    ? `Ask about ${uploadedDoc.filename}`
+    : CHAT_HEADERS[activeDoc.id];
+  const headerEyebrow = uploadedDoc
+    ? "Uploaded document · Sarvam AI"
+    : `${activeDoc.shortLabel}${hasWebContext ? " · Web context loaded" : ""}`;
+  const messages = historyByKey[contextKey] ?? [];
 
   useEffect(() => {
     if (!open) return;
@@ -166,7 +188,7 @@ export function DocumentChat({ activeDoc, hasWebContext }: DocumentChatProps) {
     if (open) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages.length, sending, open, activeDoc.id]);
+  }, [messages.length, sending, open, contextKey]);
 
   useEffect(() => {
     if (open) {
@@ -179,17 +201,17 @@ export function DocumentChat({ activeDoc, hasWebContext }: DocumentChatProps) {
     const trimmed = (textOverride ?? input).trim();
     if (!trimmed || sending) return;
 
-    const docId = activeDoc.id;
+    const key = contextKey;
     const userMsg: UiMessage = {
       id: `u-${Date.now()}`,
       role: "user",
       content: trimmed,
     };
 
-    const existing = historyByDoc[docId] ?? [];
+    const existing = historyByKey[key] ?? [];
     const nextHistory = [...existing.filter((m) => !m.error), userMsg];
 
-    setHistoryByDoc((prev) => ({ ...prev, [docId]: nextHistory }));
+    setHistoryByKey((prev) => ({ ...prev, [key]: nextHistory }));
     if (!textOverride) setInput("");
     setSending(true);
     setLastFailedPrompt(null);
@@ -198,14 +220,27 @@ export function DocumentChat({ activeDoc, hasWebContext }: DocumentChatProps) {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          doc: docId,
-          messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
-          taskState: {
-            anomalySentence: activeDoc.anomalySentence,
-            nextAction: activeDoc.nextAction,
-          },
-        }),
+        body: JSON.stringify(
+          uploadedDoc
+            ? {
+                uploadedDocId: uploadedDoc.id,
+                messages: nextHistory.map((m) => ({
+                  role: m.role,
+                  content: m.content,
+                })),
+              }
+            : {
+                doc: activeDoc.id,
+                messages: nextHistory.map((m) => ({
+                  role: m.role,
+                  content: m.content,
+                })),
+                taskState: {
+                  anomalySentence: activeDoc.anomalySentence,
+                  nextAction: activeDoc.nextAction,
+                },
+              }
+        ),
       });
 
       const data = (await res.json()) as Partial<ChatApiResponse> & {
@@ -221,17 +256,17 @@ export function DocumentChat({ activeDoc, hasWebContext }: DocumentChatProps) {
         content: data.reply,
         sourceKind: data.source_kind ?? "document",
       };
-      setHistoryByDoc((prev) => ({
+      setHistoryByKey((prev) => ({
         ...prev,
-        [docId]: [...nextHistory, botMsg],
+        [key]: [...nextHistory, botMsg],
       }));
     } catch (err) {
       const errMsg =
         err instanceof Error ? err.message : "Something went wrong. Please retry.";
       setLastFailedPrompt(trimmed);
-      setHistoryByDoc((prev) => ({
+      setHistoryByKey((prev) => ({
         ...prev,
-        [docId]: [
+        [key]: [
           ...nextHistory,
           {
             id: `e-${Date.now()}`,
@@ -253,7 +288,7 @@ export function DocumentChat({ activeDoc, hasWebContext }: DocumentChatProps) {
     }
   };
 
-  const suggestions = SUGGESTIONS[activeDoc.id] ?? SUGGESTIONS["college-fee-circular"];
+  const suggestions = SUGGESTIONS[effectiveDocType] ?? SUGGESTIONS["college-fee-circular"];
 
   return (
     <>
@@ -287,13 +322,12 @@ export function DocumentChat({ activeDoc, hasWebContext }: DocumentChatProps) {
         >
           {/* Header with active document context */}
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E0D8CB] bg-[#F3EEE4] px-4 py-3.5">
-            <div>
+            <div className="min-w-0">
               <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[#575046]">
-                {activeDoc.shortLabel}
-                {hasWebContext ? " · Web context loaded" : ""}
+                {headerEyebrow}
               </p>
-              <h3 className="mt-0.5 text-[15px] font-semibold tracking-[-0.01em] text-[#181512]">
-                {CHAT_HEADERS[activeDoc.id]}
+              <h3 className="mt-0.5 truncate text-[15px] font-semibold tracking-[-0.01em] text-[#181512]">
+                {headerTitle}
               </h3>
             </div>
             <button
@@ -307,14 +341,21 @@ export function DocumentChat({ activeDoc, hasWebContext }: DocumentChatProps) {
           </div>
 
           {/* Messages scroll area */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+          <div
+            data-lenis-prevent
+            className="flex-1 overflow-y-auto px-4 py-4 space-y-3"
+          >
             {messages.length === 0 ? (
               <div className="space-y-4">
                 <div className="rounded-[3px] border border-[#E0D8CB] bg-[#F3EEE4]/65 p-3.5 text-[13.5px] leading-[1.55] text-[#181512]">
-                  Namaste! I can answer questions strictly from your{" "}
-                  <span className="font-medium">{activeDoc.shortLabel}</span>
-                  {hasWebContext ? " and the verified official web context" : ""}.
-                  Ask in English, Hindi, Hinglish, or Telugu.
+                  Namaste! I can answer questions strictly from{" "}
+                  <span className="font-medium">
+                    {uploadedDoc ? uploadedDoc.filename : `your ${activeDoc.shortLabel}`}
+                  </span>
+                  {!uploadedDoc && hasWebContext
+                    ? " and the verified official web context"
+                    : ""}
+                  . Ask in English, Hindi, Hinglish, or Telugu.
                 </div>
 
                 <div>

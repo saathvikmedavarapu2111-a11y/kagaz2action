@@ -5,6 +5,7 @@ import {
   Noto_Sans_Devanagari,
   Noto_Sans_Telugu,
 } from "next/font/google";
+import { SmoothScroll } from "@/components/SmoothScroll";
 import "./globals.css";
 
 const inter = Inter({
@@ -46,6 +47,7 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable} ${devanagari.variable} ${telugu.variable}`}
     >
       <body className="min-h-screen bg-[#FDFBF7] text-[#181512] antialiased">
+        <SmoothScroll />
         {children}
       </body>
     </html>

@@ -9,10 +9,12 @@
     "lint": "eslint .",
     "spike:extract": "tsx scripts/spike-extract.ts",
     "spike:bulbul": "tsx scripts/spike-bulbul.ts",
+    "spike:websearch": "tsx scripts/smoke-managed-agent.ts",
     "gen:docs": "python3 scripts/generate_demo_docs.py",
-    "test": "tsx --test tests/day2.test.ts"
+    "test": "tsx --test tests/day2.test.ts tests/day3.test.ts"
   },
   "dependencies": {
+    "lenis": "^1.3.32",
     "lucide-react": "^0.511.0",
     "next": "^15.3.3",
     "react": "^19.1.0",

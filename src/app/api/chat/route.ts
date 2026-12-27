@@ -8,6 +8,7 @@ import {
   type SarvamChatMessage,
 } from "@/lib/sarvam/chat";
 import type { DocTypeId, SarvamExtractResultEnvelope } from "@/lib/sarvam/types";
+import { getUploadedDoc } from "@/lib/uploads/store";
 import { getCachedWebContext } from "@/lib/web-context/cache";
 import { classifyAnswerSources } from "@/lib/web-context/sanitize";
 import type { ChatApiResponse, ChatTurn, WebContextResult } from "@/lib/web-context/types";
@@ -31,17 +32,13 @@ function loadDocEnvelope(docType: DocTypeId): SarvamExtractResultEnvelope | null
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as {
     doc?: string;
+    uploadedDocId?: string;
     messages?: ChatTurn[];
     taskState?: {
       anomalySentence?: string;
       nextAction?: string;
     };
   };
-
-  const docType = body.doc as DocTypeId | undefined;
-  if (!docType || !ALLOWED_DOCS.has(docType)) {
-    return NextResponse.json({ error: "Invalid document type." }, { status: 400 });
-  }
 
   const turns = Array.isArray(body.messages)
     ? body.messages.filter(
@@ -54,6 +51,94 @@ export async function POST(req: NextRequest) {
 
   if (turns.length === 0) {
     return NextResponse.json({ error: "Please enter a question." }, { status: 400 });
+  }
+
+  // Path A: User-uploaded document read by Sarvam Document AI (100% Sarvam-only)
+  if (typeof body.uploadedDocId === "string" && body.uploadedDocId.trim()) {
+    const uploaded = getUploadedDoc(body.uploadedDocId.trim());
+    if (!uploaded) {
+      return NextResponse.json(
+        { error: "Uploaded document was not found. Please upload it again." },
+        { status: 404 }
+      );
+    }
+
+    const systemPrompt = [
+      "You are Kagaz, a warm, cozy, practical assistant inside Kagaz2Action powered by Sarvam Document AI and Sarvam 105B.",
+      "The user uploaded a real document. Answer strictly from the Sarvam Document AI output below.",
+      "STRICT GROUNDING RULES — NEVER BREAK THESE:",
+      "1. Answer ONLY from uploaded_document_fields, parsed_document_text, and verified_analysis below. Do NOT invent deadlines, amounts, names, emails, phone numbers, URLs, or eligibility rules.",
+      '2. Always start factual answers naturally with "From your document: ...".',
+      '3. If the answer is NOT present in uploaded_document_fields or parsed_document_text, reply clearly starting with "I could not find this in your document or verified web context." and explain what is missing.',
+      "4. Never claim that a payment, submission, email, dispute, or renewal has been completed.",
+      "5. Reply in the SAME language/style as the user's latest message: English, Hindi (Devanagari), Hinglish, or Telugu. Keep answers short, warm, clear, and action-oriented (usually 2 to 5 concise lines). End with one practical next step when relevant.",
+      "6. Never output internal field keys like signature_present or raw JSON unless the user explicitly asks.",
+      "",
+      "UPLOADED DOCUMENT CONTEXT (ONLY SOURCE OF TRUTH):",
+      JSON.stringify(
+        {
+          filename: uploaded.filename,
+          document_type: uploaded.doc_type,
+          uploaded_document_fields: uploaded.result,
+          verified_analysis: {
+            deadline_status: uploaded.analysis.deadline_status,
+            deadline_label: uploaded.analysis.deadline_label,
+            amount_label: uploaded.analysis.amount_label,
+            anomalies: uploaded.analysis.anomalies.map((a) => a.message),
+            next_action: uploaded.analysis.next_action,
+            low_confidence_fields: uploaded.analysis.low_confidence_fields,
+          },
+          parsed_document_text: uploaded.parsed_text || "(No additional text blocks returned; rely strictly on uploaded_document_fields.)",
+        },
+        null,
+        2
+      ),
+    ].join("\n");
+
+    const sarvamMessages: SarvamChatMessage[] = [
+      { role: "system", content: systemPrompt },
+      ...turns.slice(-8).map((m) => ({
+        role: m.role,
+        content: m.content.trim().slice(0, 1200),
+      })),
+    ];
+
+    try {
+      const { content, model } = await callSarvamChat({
+        messages: sarvamMessages,
+        temperature: 0.25,
+        maxTokens: 2048,
+      });
+      const classified = classifyAnswerSources(content);
+      const payload: ChatApiResponse = {
+        reply: content,
+        source_kind: classified.unavailable ? "unavailable" : "document",
+        used_urls: [],
+        conflict_detected: false,
+        unavailable: classified.unavailable,
+        model,
+      };
+      return NextResponse.json(payload, { status: 200 });
+    } catch (err) {
+      if (err instanceof SarvamConfigError) {
+        return NextResponse.json(
+          { error: err.message, missing_env: err.missingEnv },
+          { status: 503 }
+        );
+      }
+      const status = err instanceof SarvamApiError ? err.status : 502;
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Could not reach Sarvam 105B right now. Please retry.";
+      return NextResponse.json({ error: message }, { status });
+    }
+  }
+
+  // Path B: Built-in demo documents (read via Sarvam Document AI)
+  const docType = body.doc as DocTypeId | undefined;
+  if (!docType || !ALLOWED_DOCS.has(docType)) {
+    return NextResponse.json({ error: "Invalid document type." }, { status: 400 });
   }
 
   const envelope = loadDocEnvelope(docType);

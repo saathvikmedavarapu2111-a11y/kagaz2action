@@ -11,6 +11,7 @@ import type {
   SarvamExtractResultEnvelope,
 } from "@/lib/sarvam/types";
 import type { WebContextResult } from "@/lib/web-context/types";
+import type { UploadedDocRecord } from "@/lib/uploads/store";
 
 interface HomeClientProps {
   apiConfigured: boolean;
@@ -179,9 +180,17 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
   const [showHighlights, setShowHighlights] = useState(true);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<{
+    file: File;
     name: string;
     sizeKb: string;
+    previewUrl: string | null;
   } | null>(null);
+  const [uploadDocType, setUploadDocType] = useState<DocTypeId>("college-fee-circular");
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadedDoc, setUploadedDoc] = useState<
+    (UploadedDocRecord & { previewUrl?: string | null; cached?: boolean }) | null
+  >(null);
   const [webContextByDoc, setWebContextByDoc] = useState<
     Partial<Record<DocTypeId, WebContextResult>>
   >({});
@@ -333,43 +342,98 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    setUploadError(null);
     if (!file) {
       setSelectedFile(null);
       return;
     }
+    const isImg = file.type.startsWith("image/");
+    const previewUrl = isImg ? URL.createObjectURL(file) : null;
     setSelectedFile({
+      file,
       name: file.name,
       sizeKb: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+      previewUrl,
     });
   };
 
+  const handleUploadProcess = async () => {
+    if (!selectedFile || uploadingDoc) return;
+    setUploadingDoc(true);
+    setUploadError(null);
+    try {
+      const form = new FormData();
+      form.append("file", selectedFile.file);
+      form.append("docType", uploadDocType);
+      const res = await fetch("/api/documents/upload", {
+        method: "POST",
+        body: form,
+      });
+      const data = (await res.json()) as UploadedDocRecord & {
+        error?: string;
+        cached?: boolean;
+      };
+      if (!res.ok || data.error) {
+        throw new Error(data.error ?? "Sarvam Document AI could not read this file.");
+      }
+      setUploadedDoc({ ...data, previewUrl: selectedFile.previewUrl });
+      const idx = DEMO_DOCS.findIndex((d) => d.id === uploadDocType);
+      if (idx !== -1) setActiveIndex(idx);
+      const el = document.getElementById("demo");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : "Could not process document right now. Please try again."
+      );
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
   const isLoadingAny = loadingDoc !== null;
-  const highlightBoxes = activeResult
-    ? extractHighlightBoxes(activeResult.annotations)
+  const activeAnnotations = uploadedDoc ? uploadedDoc.annotations : activeResult?.annotations;
+  const highlightBoxes = activeAnnotations
+    ? extractHighlightBoxes(activeAnnotations)
     : [];
 
-  const deadlineValue = activeResult
-    ? formatReadableDate(
-        activeResult.result.deadline_date ??
-          activeResult.result.due_date ??
-          activeResult.result.renewal_due_date
-      )
-    : activeDoc.keyDateValue;
+  const deadlineValue = uploadedDoc
+    ? uploadedDoc.analysis.deadline_label
+    : activeResult
+      ? formatReadableDate(
+          activeResult.result.deadline_date ??
+            activeResult.result.due_date ??
+            activeResult.result.renewal_due_date
+        )
+      : activeDoc.keyDateValue;
 
-  const amountValue = activeResult
-    ? formatInr(
-        activeResult.result.total_amount_inr ??
-          activeResult.result.premium_amount_inr
-      )
-    : activeDoc.keyAmountValue;
+  const amountValue = uploadedDoc
+    ? uploadedDoc.analysis.amount_label
+    : activeResult
+      ? formatInr(
+          activeResult.result.total_amount_inr ??
+            activeResult.result.premium_amount_inr
+        )
+      : activeDoc.keyAmountValue;
 
-  const anomalySentence = activeResult
-    ? buildHumanAnomaly(
-        activeDoc.id,
-        activeResult.result,
-        activeDoc.anomalySentence
-      )
-    : activeDoc.anomalySentence;
+  const anomalySentence = uploadedDoc
+    ? uploadedDoc.analysis.anomaly_sentence
+    : activeResult
+      ? buildHumanAnomaly(
+          activeDoc.id,
+          activeResult.result,
+          activeDoc.anomalySentence
+        )
+      : activeDoc.anomalySentence;
+
+  const viewTitle = uploadedDoc ? uploadedDoc.analysis.title : activeDoc.title;
+  const viewEntity = uploadedDoc
+    ? `${uploadedDoc.filename} · ${uploadedDoc.analysis.organisation ?? "Uploaded document"}`
+    : activeDoc.entity;
+  const viewNextAction = uploadedDoc
+    ? uploadedDoc.analysis.next_action
+    : activeDoc.nextAction;
 
   return (
     <div className="min-h-screen w-full bg-[#FDFBF7] text-[#181512]">
@@ -724,14 +788,26 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
               </div>
 
               <div className="flex flex-wrap gap-2">
+                {uploadedDoc && (
+                  <button
+                    type="button"
+                    onClick={() => setUploadedDoc(null)}
+                    className="h-9 rounded-[2px] border border-[#B43628] bg-[#FDFBF7] px-3 text-[12px] font-medium text-[#B43628] hover:bg-[#B43628]/5 cursor-pointer"
+                  >
+                    Back to demos
+                  </button>
+                )}
                 {DEMO_DOCS.map((doc) => {
-                  const selected = doc.id === activeDoc.id;
+                  const selected = !uploadedDoc && doc.id === activeDoc.id;
                   return (
                     <button
                       key={doc.id}
                       type="button"
                       disabled={isLoadingAny}
-                      onClick={() => handleTryDemo(doc, "demo-tabs")}
+                      onClick={() => {
+                        setUploadedDoc(null);
+                        void handleTryDemo(doc, "demo-tabs");
+                      }}
                       className={`h-9 rounded-[2px] border px-3 text-[12px] font-medium transition-colors disabled:opacity-60 cursor-pointer ${
                         selected
                           ? "border-[#181512] bg-[#181512] text-[#FDFBF7]"
@@ -755,11 +831,11 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
               {/* Evidence document preview — single clean frame, full aspect, real highlight boxes, zoomable */}
               <div className="lg:col-span-6">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
-                    {activeDoc.entity}
+                  <span className="truncate font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
+                    {viewEntity}
                   </span>
                   <div className="flex items-center gap-3">
-                    {highlightBoxes.length > 0 && (
+                    {highlightBoxes.length > 0 && (!uploadedDoc || uploadedDoc.previewUrl) && (
                       <button
                         type="button"
                         onClick={() => setShowHighlights((v) => !v)}
@@ -768,55 +844,77 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                         {showHighlights ? "Hide highlights" : "Show highlights"}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setZoomOpen(true)}
-                      className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#181512] underline underline-offset-4 cursor-pointer"
-                    >
-                      Zoom document
-                    </button>
+                    {(!uploadedDoc || uploadedDoc.previewUrl) && (
+                      <button
+                        type="button"
+                        onClick={() => setZoomOpen(true)}
+                        className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#181512] underline underline-offset-4 cursor-pointer"
+                      >
+                        Zoom document
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setZoomOpen(true)}
-                  aria-label={`Zoom ${activeDoc.title}`}
-                  className="relative block aspect-[794/1123] w-full overflow-hidden rounded-[2px] border border-[#C7BDAE] bg-white text-left cursor-zoom-in"
-                >
-                  <Image
-                    src={activeDoc.previewImage}
-                    alt={`${activeDoc.title} evidence document`}
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 50vw"
-                    className="object-contain object-top"
-                  />
-                  {showHighlights &&
-                    highlightBoxes.map((box) => {
-                      const [x1, y1, x2, y2] = box.bbox;
-                      return (
-                        <span
-                          key={box.key}
-                          style={{
-                            left: `${x1 * 100}%`,
-                            top: `${y1 * 100}%`,
-                            width: `${(x2 - x1) * 100}%`,
-                            height: `${(y2 - y1) * 100}%`,
-                          }}
-                          className="pointer-events-none absolute border-2 border-[#B43628] bg-[#B43628]/10"
-                        >
-                          <span className="absolute -top-5 left-0 whitespace-nowrap bg-[#B43628] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.05em] text-white">
-                            {box.label}
+                {uploadedDoc && !uploadedDoc.previewUrl ? (
+                  <div className="flex aspect-[794/620] w-full flex-col items-start justify-center rounded-[2px] border border-[#C7BDAE] bg-white p-8">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#575046]">
+                      PDF processed by Sarvam Document AI
+                    </span>
+                    <p className="mt-2 text-[20px] font-semibold text-[#181512]">
+                      {uploadedDoc.filename}
+                    </p>
+                    <p className="mt-2 text-[14px] text-[#575046]">
+                      {uploadedDoc.cached
+                        ? "Loaded from local hash cache."
+                        : "Extracted live with Sarvam Document AI."}
+                      {uploadedDoc.parsed_text
+                        ? " Full text is available to Ask Kagaz."
+                        : ""}
+                    </p>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setZoomOpen(true)}
+                    aria-label={`Zoom ${viewTitle}`}
+                    className="relative block aspect-[794/1123] w-full overflow-hidden rounded-[2px] border border-[#C7BDAE] bg-white text-left cursor-zoom-in"
+                  >
+                    <Image
+                      src={uploadedDoc?.previewUrl ?? activeDoc.previewImage}
+                      alt={`${viewTitle} evidence document`}
+                      fill
+                      unoptimized={Boolean(uploadedDoc?.previewUrl)}
+                      sizes="(max-width: 1024px) 100vw, 50vw"
+                      className="object-contain object-top"
+                    />
+                    {showHighlights &&
+                      highlightBoxes.map((box) => {
+                        const [x1, y1, x2, y2] = box.bbox;
+                        return (
+                          <span
+                            key={box.key}
+                            style={{
+                              left: `${x1 * 100}%`,
+                              top: `${y1 * 100}%`,
+                              width: `${(x2 - x1) * 100}%`,
+                              height: `${(y2 - y1) * 100}%`,
+                            }}
+                            className="pointer-events-none absolute border-2 border-[#B43628] bg-[#B43628]/10"
+                          >
+                            <span className="absolute -top-5 left-0 whitespace-nowrap bg-[#B43628] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.05em] text-white">
+                              {box.label}
+                            </span>
                           </span>
-                        </span>
-                      );
-                    })}
-                </button>
+                        );
+                      })}
+                  </button>
+                )}
               </div>
 
               {/* Plain-language Verified task card (or clear empty state before first load) */}
               <div className="lg:col-span-6">
-                {!activeResult ? (
+                {!uploadedDoc && !activeResult ? (
                   <div className="rounded-[2px] border border-[#C7BDAE] bg-[#FDFBF7] p-7">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#575046]">
                       Ready to verify
@@ -852,21 +950,23 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                   <div className="sheet-settle rounded-[2px] border border-[#181512] bg-[#FDFBF7] p-7">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E0D8CB] pb-4">
                       <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#575046]">
-                        Verified task
+                        {uploadedDoc ? "Uploaded · Sarvam Document AI" : "Verified task"}
                       </p>
                       <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#B43628]">
-                        Needs attention
+                        {uploadedDoc && uploadedDoc.analysis.anomalies.length === 0
+                          ? "Ready to review"
+                          : "Needs attention"}
                       </span>
                     </div>
 
                     <h3 className="mt-4 text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] text-[#181512]">
-                      {activeDoc.title}
+                      {viewTitle}
                     </h3>
 
                     <dl className="mt-6 grid grid-cols-2 gap-4 border-y border-[#E0D8CB] py-4">
                       <div>
                         <dt className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
-                          {activeDoc.keyDateLabel}
+                          {uploadedDoc ? "Deadline" : activeDoc.keyDateLabel}
                         </dt>
                         <dd className="mt-1 text-[16px] font-semibold text-[#181512]">
                           {deadlineValue}
@@ -874,13 +974,23 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                       </div>
                       <div>
                         <dt className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
-                          {activeDoc.keyAmountLabel}
+                          {uploadedDoc ? "Amount" : activeDoc.keyAmountLabel}
                         </dt>
                         <dd className="mt-1 text-[16px] font-semibold text-[#181512]">
                           {amountValue}
                         </dd>
                       </div>
                     </dl>
+
+                    {uploadedDoc && uploadedDoc.analysis.low_confidence_fields.length > 0 && (
+                      <p className="mt-4 rounded-[2px] border border-[#B43628]/40 bg-[#B43628]/5 px-3 py-2 text-[13.5px] text-[#181512]">
+                        Please double-check{" "}
+                        {uploadedDoc.analysis.low_confidence_fields
+                          .map((f) => f.field.replace(/_/g, " "))
+                          .join(", ")}{" "}
+                        against your original document.
+                      </p>
+                    )}
 
                     <div className="mt-5">
                       <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#B43628]">
@@ -896,7 +1006,7 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                         Next action
                       </p>
                       <p className="mt-1.5 text-[15px] leading-[1.55] text-[#181512]">
-                        {activeDoc.nextAction}
+                        {viewNextAction}
                       </p>
                     </div>
 
@@ -908,29 +1018,18 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                         {activeDoc.voicePreviewNote}
                       </p>
                     </div>
-
-                    {/* Collapsed developer details only — closed by default */}
-                    <details className="mt-6 border-t border-[#E0D8CB] pt-4">
-                      <summary className="cursor-pointer font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#575046] hover:text-[#181512]">
-                        Developer details
-                      </summary>
-                      <div className="mt-3 space-y-2 text-[12px] text-[#575046]">
-                        <p className="font-mono">ID: {activeResult.job_id}</p>
-                        <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-[2px] border border-[#E0D8CB] bg-[#F3EEE4] p-3 font-mono text-[11px] leading-[1.5] text-[#181512]">
-                          {JSON.stringify(activeResult.result, null, 2)}
-                        </pre>
-                      </div>
-                    </details>
                   </div>
                 )}
 
-                <WebContextCard
-                  docTitle={activeDoc.title}
-                  loading={webLoadingDoc === activeDoc.id}
-                  result={activeWebContext}
-                  error={activeWebError}
-                  onFetch={(refresh) => void handleFetchWebContext(refresh)}
-                />
+                {!uploadedDoc && (
+                  <WebContextCard
+                    docTitle={activeDoc.title}
+                    loading={webLoadingDoc === activeDoc.id}
+                    result={activeWebContext}
+                    error={activeWebError}
+                    onFetch={(refresh) => void handleFetchWebContext(refresh)}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -969,8 +1068,8 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                     Choose a document from your device
                   </span>
                   <span className="mt-1 text-[14px] text-[#575046]">
-                    Your file stays on this device in this preview. Automatic
-                    reading is enabled in the next release.
+                    Read with Sarvam Document AI on the server. Cached locally by
+                    file hash so repeated uploads are instant.
                   </span>
                   <input
                     id="k2a-file-input"
@@ -987,7 +1086,7 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                 {selectedFile && (
                   <div
                     role="status"
-                    className="mt-4 rounded-[2px] border border-[#C7BDAE] bg-white p-4 text-[14px] text-[#181512]"
+                    className="mt-4 rounded-[2px] border border-[#C7BDAE] bg-white p-5 text-[14px] text-[#181512]"
                   >
                     <p className="font-semibold">
                       Selected: {selectedFile.name}{" "}
@@ -995,11 +1094,47 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                         ({selectedFile.sizeKb})
                       </span>
                     </p>
-                    <p className="mt-1 text-[#575046]">
-                      File kept locally. Automatic reading isn&apos;t connected
-                      in this preview yet — pick any demo document above to view
-                      a full verified task.
-                    </p>
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {DEMO_DOCS.map((doc) => (
+                        <button
+                          key={doc.id}
+                          type="button"
+                          onClick={() => setUploadDocType(doc.id)}
+                          className={`h-8 rounded-[2px] border px-2.5 text-[12px] font-medium cursor-pointer ${
+                            uploadDocType === doc.id
+                              ? "border-[#181512] bg-[#181512] text-[#FDFBF7]"
+                              : "border-[#C7BDAE] bg-[#FDFBF7] text-[#181512] hover:border-[#181512]"
+                          }`}
+                        >
+                          {doc.switcherLabel}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={uploadingDoc}
+                        onClick={() => void handleUploadProcess()}
+                        className="inline-flex h-10 items-center gap-2 rounded-[2px] bg-[#181512] px-4 text-[12px] font-semibold text-[#FDFBF7] transition-colors hover:bg-[#2F2923] disabled:opacity-60 cursor-pointer"
+                      >
+                        {uploadingDoc
+                          ? "Reading with Sarvam Document AI…"
+                          : "Read with Sarvam AI ↗"}
+                      </button>
+                      {uploadingDoc && (
+                        <span className="text-[13px] text-[#575046]">
+                          Usually takes 8–20 seconds.
+                        </span>
+                      )}
+                    </div>
+
+                    {uploadError && (
+                      <p role="alert" className="mt-3 text-[13.5px] font-medium text-[#B43628]">
+                        {uploadError}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -1065,6 +1200,7 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
           onClick={() => setZoomOpen(false)}
         >
           <div
+            data-lenis-prevent
             className="relative max-h-[92vh] w-full max-w-[820px] overflow-auto rounded-[2px] bg-[#FDFBF7] p-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1092,8 +1228,20 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
       <DocumentChat
         activeDoc={activeDoc}
         hasWebContext={Boolean(
-          activeWebContext && activeWebContext.findings.length > 0
+          !uploadedDoc && activeWebContext && activeWebContext.findings.length > 0
         )}
+        uploadedDoc={
+          uploadedDoc
+            ? {
+                id: uploadedDoc.id,
+                filename: uploadedDoc.filename,
+                docType: uploadedDoc.doc_type,
+                title: uploadedDoc.analysis.title,
+                anomalySentence: uploadedDoc.analysis.anomaly_sentence,
+                nextAction: uploadedDoc.analysis.next_action,
+              }
+            : null
+        }
       />
     </div>
   );
