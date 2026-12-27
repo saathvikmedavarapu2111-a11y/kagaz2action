@@ -44,13 +44,21 @@ const FIELD_LABELS: Record<string, string> = {
   institution_name: "Institution",
   provider_name: "Provider",
   insurer_name: "Insurer",
+  circular_title: "Title",
+  course_or_semester: "Course",
+  consumer_name: "Consumer",
+  bill_period: "Period",
+  units_consumed: "Units",
+  policy_holder_name: "Holder",
+  policy_type: "Plan",
+  coverage_amount_inr: "Cover",
   deadline_date: "Deadline",
   due_date: "Due date",
   renewal_due_date: "Renewal date",
   total_amount_inr: "Total",
   late_fee_inr: "Late fee",
   premium_amount_inr: "Renewal premium",
-  previous_premium_inr: "Previous premium",
+  previous_premium_inr: "Prev. premium",
   signature_present: "Signature",
   account_number: "Account",
   policy_number: "Policy",
@@ -60,6 +68,22 @@ function formatInr(val: unknown): string {
   const num = Number(val);
   if (!Number.isFinite(num)) return "—";
   return `₹${num.toLocaleString("en-IN")}`;
+}
+
+function formatDeadlineUrgency(iso: unknown): { label: string; urgent: boolean } | null {
+  if (typeof iso !== "string" || !iso.trim()) return null;
+  const dueMs = new Date(`${iso}T23:59:59+05:30`).getTime();
+  if (Number.isNaN(dueMs)) return null;
+  const diffDays = Math.ceil((dueMs - Date.now()) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) return { label: "Deadline passed", urgent: true };
+  if (diffDays === 0) return { label: "Due today", urgent: true };
+  if (diffDays <= 3) {
+    return {
+      label: `Due in ${diffDays} day${diffDays === 1 ? "" : "s"} · urgent`,
+      urgent: true,
+    };
+  }
+  return { label: `Due in ${diffDays} days`, urgent: false };
 }
 
 function formatReadableDate(iso: unknown): string {
@@ -107,35 +131,27 @@ function buildHumanAnomaly(
   return fallback;
 }
 
-/** Folded-corner paper sheet with an upward-right action arrow. */
+/** Crisp solid geometric K / forward-action monogram badge. */
 function PaperActionMark({ dark }: { dark: boolean }) {
   return (
     <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
-      className={dark ? "text-[#181512]" : "text-[#FDFBF7]"}
+      className="shrink-0"
     >
-      <path
-        d="M5 3H14.5L19 7.5V21H5V3Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
+      <rect
+        width="32"
+        height="32"
+        rx="6"
+        fill={dark ? "#181512" : "#B43628"}
       />
+      <path d="M8 7.5H12V24.5H8V7.5Z" fill="#FDFBF7" />
       <path
-        d="M14.5 3V7.5H19"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8.5 16L15.5 9M15.5 9H10.8M15.5 9V13.7"
-        stroke="#B43628"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M12.5 16L20.5 7.5H25L17 16L25 24.5H20.5L12.5 16Z"
+        fill="#FDFBF7"
       />
     </svg>
   );
@@ -427,6 +443,30 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
         )
       : activeDoc.anomalySentence;
 
+  const activeDeadlineIso = uploadedDoc
+    ? uploadedDoc.analysis.deadline_iso
+    : activeResult
+      ? (activeResult.result.deadline_date ??
+          activeResult.result.due_date ??
+          activeResult.result.renewal_due_date)
+      : null;
+
+  const deadlineUrgency = formatDeadlineUrgency(activeDeadlineIso);
+
+  const requiredDocs: string[] = (() => {
+    const src = uploadedDoc ? uploadedDoc.result : activeResult?.result;
+    if (!src || !Array.isArray(src.required_documents)) return [];
+    return (src.required_documents as unknown[]).filter(
+      (x): x is string => typeof x === "string" && x.trim().length > 0
+    );
+  })();
+
+  const officeContact: string | null = (() => {
+    const src = uploadedDoc ? uploadedDoc.result : activeResult?.result;
+    if (!src || typeof src.contact !== "string" || !src.contact.trim()) return null;
+    return src.contact.trim();
+  })();
+
   const viewTitle = uploadedDoc ? uploadedDoc.analysis.title : activeDoc.title;
   const viewEntity = uploadedDoc
     ? `${uploadedDoc.filename} · ${uploadedDoc.analysis.organisation ?? "Uploaded document"}`
@@ -590,9 +630,9 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
               </p>
 
               <p className="mt-2 max-w-[600px] text-[15px] leading-[1.6] text-[#F3EEE4]/90 md:text-[16px]">
-                For college fee circulars, electricity bills, and insurance
-                renewal notices — verified deadlines, plain-language flags, and
-                Hindi or Telugu voice briefs.
+                Built for students, elderly citizens, and families who keep
+                putting off fee circulars, electricity bills, and insurance
+                renewals — so pending paperwork becomes a clear, closed task.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -902,7 +942,11 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                             }}
                             className="pointer-events-none absolute border-2 border-[#B43628] bg-[#B43628]/10"
                           >
-                            <span className="absolute -top-5 left-0 whitespace-nowrap bg-[#B43628] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.05em] text-white">
+                            <span
+                              className={`absolute -top-5 whitespace-nowrap bg-[#B43628] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.05em] text-white ${
+                                x1 > 0.62 ? "right-0" : "left-0"
+                              }`}
+                            >
                               {box.label}
                             </span>
                           </span>
@@ -949,9 +993,14 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                 ) : (
                   <div className="sheet-settle rounded-[2px] border border-[#181512] bg-[#FDFBF7] p-7">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E0D8CB] pb-4">
-                      <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#575046]">
-                        {uploadedDoc ? "Uploaded · Sarvam Document AI" : "Verified task"}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#575046]">
+                          {uploadedDoc ? "Uploaded document" : "Demo · Verified task"}
+                        </p>
+                        <span className="rounded-[2px] border border-[#C7BDAE] bg-[#F3EEE4] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[#181512]">
+                          Document AI
+                        </span>
+                      </div>
                       <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#B43628]">
                         {uploadedDoc && uploadedDoc.analysis.anomalies.length === 0
                           ? "Ready to review"
@@ -971,6 +1020,17 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                         <dd className="mt-1 text-[16px] font-semibold text-[#181512]">
                           {deadlineValue}
                         </dd>
+                        {deadlineUrgency && (
+                          <dd
+                            className={`mt-1 font-mono text-[11px] uppercase tracking-[0.05em] ${
+                              deadlineUrgency.urgent
+                                ? "font-semibold text-[#B43628]"
+                                : "text-[#575046]"
+                            }`}
+                          >
+                            {deadlineUrgency.label}
+                          </dd>
+                        )}
                       </div>
                       <div>
                         <dt className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
@@ -1003,12 +1063,42 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
 
                     <div className="mt-5">
                       <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
-                        Next action
+                        Next action (first small step)
                       </p>
                       <p className="mt-1.5 text-[15px] leading-[1.55] text-[#181512]">
                         {viewNextAction}
                       </p>
                     </div>
+
+                    {requiredDocs.length > 0 && (
+                      <div className="mt-5">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
+                          What to keep ready
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-[14.5px] leading-[1.5] text-[#181512]">
+                          {requiredDocs.map((item) => (
+                            <li key={item} className="flex items-start gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#B43628]"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {officeContact && (
+                      <div className="mt-5">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
+                          Who to ask
+                        </p>
+                        <p className="mt-1 text-[14px] leading-[1.5] text-[#575046]">
+                          {officeContact}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="mt-5 rounded-[2px] border border-[#E0D8CB] bg-[#F3EEE4] p-4">
                       <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
@@ -1170,13 +1260,28 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                 </div>
               ))}
             </div>
+
+            <div className="mt-10 grid grid-cols-1 gap-4 border-t border-[#E0D8CB] pt-6 text-[14px] text-[#575046] md:grid-cols-3">
+              <p>
+                <span className="font-semibold text-[#181512]">Source proof on every fact</span>{" "}
+                — toggle highlights straight on the document.
+              </p>
+              <p>
+                <span className="font-semibold text-[#181512]">Provable anomaly flags</span>{" "}
+                — rule-based checks with evidence, never vague guesses.
+              </p>
+              <p>
+                <span className="font-semibold text-[#181512]">Follow-through until closure</span>{" "}
+                — checklist stays open until proof is attached.
+              </p>
+            </div>
           </div>
         </section>
       </main>
 
       {/* MINIMAL PRODUCT FOOTER */}
-      <footer className="w-full border-t border-[#E0D8CB] bg-[#FDFBF7] py-10">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-5 text-[14px] text-[#575046] md:flex-row md:items-center md:justify-between md:px-8">
+      <footer className="w-full border-t border-[#E0D8CB] bg-[#FDFBF7] py-10 pb-24 md:pb-10">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-5 text-[14px] text-[#575046] md:flex-row md:items-center md:justify-between md:px-8 md:pr-36">
           <div>
             <p className="font-semibold text-[#181512]">Kagaz2Action</p>
             <p className="mt-1">

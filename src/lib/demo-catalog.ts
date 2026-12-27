@@ -39,7 +39,8 @@ export const DEMO_DOCS: DemoDocMeta[] = [
       "Collect previous semester marks memo and income certificate, confirm the signed copy, and pay before 10 Jan 2027.",
     heroSummary:
       "Reads Hindi and English fee notices, surfaces the deadline and total, and flags a blank signature block before you submit.",
-    voicePreviewNote: "15-second Hindi & Telugu voice brief connects in the next build step.",
+    voicePreviewNote:
+      "Hindi & Telugu audio playback is not wired into this screen yet.",
   },
   {
     id: "utility-bill",
@@ -60,7 +61,8 @@ export const DEMO_DOCS: DemoDocMeta[] = [
       "Review the four itemized charges and send a billing dispute draft before paying the ₹2,650 printed total.",
     heroSummary:
       "Checks every itemized electricity charge against the printed total so a billing mismatch is caught before you pay.",
-    voicePreviewNote: "15-second Hindi & Telugu voice brief connects in the next build step.",
+    voicePreviewNote:
+      "Hindi & Telugu audio playback is not wired into this screen yet.",
   },
   {
     id: "insurance-renewal",
@@ -81,6 +83,7 @@ export const DEMO_DOCS: DemoDocMeta[] = [
       "Confirm whether coverage or age-band terms changed and review updated KYC documents before 02 Jan 2027.",
     heroSummary:
       "Compares your renewal notice against last year's printed premium so sudden jumps never slip past unnoticed.",
-    voicePreviewNote: "15-second Hindi & Telugu voice brief connects in the next build step.",
+    voicePreviewNote:
+      "Hindi & Telugu audio playback is not wired into this screen yet.",
   },
 ];

@@ -171,8 +171,8 @@ export function DocumentChat({
     ? `Ask about ${uploadedDoc.filename}`
     : CHAT_HEADERS[activeDoc.id];
   const headerEyebrow = uploadedDoc
-    ? "Uploaded document · Sarvam AI"
-    : `${activeDoc.shortLabel}${hasWebContext ? " · Web context loaded" : ""}`;
+    ? "Uploaded document · Sarvam 105B"
+    : `${activeDoc.shortLabel} · Sarvam 105B`;
   const messages = historyByKey[contextKey] ?? [];
 
   useEffect(() => {

@@ -3,104 +3,92 @@
 > **Atka kagaz, action mein.**
 > *Summary nahi deta. Kaam khatam karwata hai.*
 
-A document-to-action tool built for the **Sarvam Year-End Hackathon (25–30 Dec 2026)**, Track **Resolution 05 — Stop Procrastinating**.
+Built for the **Sarvam Year-End Hackathon (25–30 Dec 2026)**, Track **Resolution 05 — Stop Procrastinating**.
+
+Kagaz2Action helps **students, elderly citizens, and families** finish pending Indian paperwork instead of postponing it until penalties hit. It supports three everyday document types:
+1. **College fee / scholarship circulars** (Hindi + English)
+2. **Electricity utility bills**
+3. **Health insurance renewal notices**
 
 ---
 
-## 1. The Problem
-
-Important Indian paperwork rarely gets ignored because people do not care. It gets delayed because **reading dense, formal notices and figuring out the next step takes mental energy**.
+## How the Loop Works
 
 ```mermaid
 flowchart LR
-  A["Fee Circular / Bill / Notice<br/>lands in WhatsApp or Downloads"] --> B["Dense Hindi / English PDF<br/>hard to scan quickly"]
-  B --> C["Postponed for 'later'<br/>no clear checklist"]
-  C --> D["Hidden issues missed<br/>blank sign · billing error · jump"]
-  D --> E["Late fee, penalty,<br/>or lapsed policy"]
+  A["Upload PDF / Image<br/>or pick a Demo Doc"] --> B["Sarvam Document AI Extract<br/>fields + confidence + source boxes"]
+  B --> C["Deterministic Checks<br/>blank sign · sum mismatch · jump"]
+  C --> D["Sarvam 105B<br/>web context + grounded Q&A"]
+  D --> E["Clear Next Action<br/>deadline, checklist & contact"]
 ```
 
----
-
-## 2. Our Solution
-
-Drop one supported document into **Kagaz2Action**. It extracts every fact with page-level proof, flags provable issues, drafts the next action from verified facts only, briefs you in 15 seconds in your own language, and keeps the task open until you attach proof of completion.
-
-```mermaid
-flowchart LR
-  U["Upload Document<br/>(3 MVP Types)"] --> E["Sarvam Doc AI Extract<br/>fields + confidence + boxes"]
-  E --> C["Verify & Flag<br/>deterministic rule checks"]
-  C --> D["Draft & 15s Brief<br/>Sarvam 105B + Bulbul TTS"]
-  D --> T["Task + Checklist<br/>calendar (.ics) & draft"]
-  T --> P["Upload Proof<br/>receipt or confirmation"]
-  P --> X["Task Closed"]
-```
-
-### Before vs. After
-
-| Without Kagaz2Action | With Kagaz2Action |
-| :--- | :--- |
-| Dense multi-language PDF sits unread | Key deadline and amount pulled in seconds with source highlight |
-| Subtle billing errors or blank signatures slip through | Rule-based anomaly flags caught before you pay or submit |
-| Unsure what to write or attach next | Ready-to-review draft message and document checklist |
-| Easy to forget after reading once | Open task stays tracked until receipt proof is attached |
+### What makes it different
+- **Source proof on every fact** — toggleable bounding boxes directly on the document image.
+- **Provable anomaly flags** — rule-based checks only (never vague guesses or invented deadlines).
+- **Grounded, source-labelled answers** — `Ask Kagaz` labels every reply *From your document*, *From the official website*, or *Not found in context*.
 
 ---
 
-## 3. Supported MVP Documents (3 Only)
+## Sarvam Products Used (Only 3)
 
-We intentionally stay deep and reliable on three everyday documents instead of claiming to handle "any document."
+All Sarvam API calls run **server-side only**. Keys never reach the browser.
 
-| Document | Language | Live-Verified Key Facts | Issue Caught |
-| :--- | :--- | :--- | :--- |
-| **College Fee Circular**<br/>`college-fee-circular.pdf` | Hindi + English | Due `2027-01-10` · Total `₹45,500` · Late fee `₹500` | **Signature block blank** (`signature_present: false`) |
-| **Electricity Utility Bill**<br/>`utility-bill.pdf` | English | Due `2026-12-28` · Printed total `₹2,650` · `412` units | **₹250 arithmetic mismatch** (charges sum to `₹2,400`) |
-| **Insurance Renewal Notice**<br/>`insurance-renewal.pdf` | English | Renew by `2027-01-02` · Cover `₹5,00,000` | **~30% premium jump** (`₹14,200` → `₹18,450`) |
-
-*All three demo documents are synthetic and fictional — no real personal paperwork is stored or displayed.*
-
----
-
-## 4. Architecture & Sarvam Stack
-
-All Sarvam API calls live **server-side only**. `SARVAM_API_KEY` stays in `.env.local` and never enters browser code.
-
-```mermaid
-flowchart TD
-  UI["Next.js App Router UI<br/>Warm Paper Editorial · Mobile-First"]
-  API["Next.js Server Routes<br/>(API key stays server-side)"]
-  EXT["Sarvam Doc AI Extract<br/>mode: advanced · bbox_norm"]
-  LLM["Sarvam 105B<br/>grounded drafts only"]
-  TTS["Sarvam Bulbul TTS<br/>bulbul:v4-flash · hi-IN / te-IN"]
-  DOC["Local Demo Corpus<br/>3 PDFs + Frozen JSON Schemas"]
-
-  UI --> API
-  API --> EXT
-  API --> LLM
-  API --> TTS
-  DOC --> API
-  EXT -->|"result + confidence + source boxes"| UI
-  LLM -->|"draft + checklist"| UI
-  TTS -->|"15s voice brief"| UI
-```
-
----
-
-## 5. Honest Day 1 Status (25 Dec 2026)
-
-| Capability | Status | Evidence |
+| Sarvam Product | Model / Mode | What It Does in This App |
 | :--- | :--- | :--- |
-| **Sarvam Doc AI Extract** | Live verified (3/3) | Completed async jobs in `demo-docs/results/*.json` with real `bbox_norm` boxes |
-| **Sarvam Bulbul TTS (`bulbul:v4-flash`)** | Live verified (HI + TE) | Hindi (`shubh_enhi_ads`) & Telugu (`kavitha_te_conversation`) `.wav` samples generated |
-| **Home UI + Verified Task View** | Built & verified | Warm paperwork hero (`57 KB` WebP), highlight boxes, zoom modal, working file picker |
-| **Sarvam 105B draft & checklist** | Next (Day 2) | Model & endpoint verified (`sarvam-105b` on `/v2/chat/completions`) |
-| **Voice player, calendar & proof close** | Next (Day 2+) | Scoped after upload wiring and anomaly unit tests |
+| **Document AI Extract** | `mode: "advanced"` (async job) | Reads demo & user-uploaded PDFs/images into structured fields, confidence scores, and `bbox_norm` highlight coordinates (`src/lib/sarvam/doc-ai.ts`). *(Supplementary Parse call also runs on upload.)* |
+| **Sarvam 105B** | `sarvam-105b` | Powers the grounded **`Ask Kagaz`** chatbot (English, Hindi, Hinglish, Telugu), privacy-safe search query generation (`src/lib/sarvam/chat.ts`), and live official-source web search via **Sarvam Managed Agents** built-in `web_search` (`src/lib/sarvam/managed-agents.ts`). |
+| **Bulbul TTS** | `bulbul:v4-flash` | CLI spike verified live for Hindi (`hi-IN`, `shubh_enhi_ads`) and Telugu (`te-IN`, `kavitha_te_conversation`). **Not wired into the UI player yet.** |
 
 ---
 
-## 6. Non-Negotiable Truth Rules
+## Setup & Run Locally
 
-- **No invented facts:** Every deadline, amount, and clause traces to the document or user confirmation.
-- **Missing deadline = `unknown`:** Any user-agreed date is labelled *"Your target"*, never the official deadline.
-- **Provable flags only:** Every anomaly comes from a deterministic rule with highlighted evidence.
-- **Human stays in control:** No auto-payment, no auto-submission, and no auto-sent emails.
-- **Privacy by default:** API key stays server-side; demo corpus uses synthetic data only.
+### 1. Install dependencies
+```bash
+npm install
+```
+
+### 2. Configure `.env.local` (key names only — never commit values)
+```bash
+cp .env.example .env.local
+```
+
+| Variable | Required | Purpose |
+| :--- | :--- | :--- |
+| `SARVAM_API_KEY` | **Yes** | Authenticates Document AI Extract, Sarvam 105B chat, Managed Agents `web_search`, and Bulbul CLI spike. |
+| `SARVAM_AGENT_ID` | Optional | Reuses an existing deployed Sarvam Managed Agent ID. If omitted, the app auto-creates and caches one in `.data/sarvam-agent.json`. |
+| `TAVILY_API_KEY` | Optional | Alternative search provider if not using Sarvam Managed Agents. |
+| `BRAVE_SEARCH_API_KEY` | Optional | Alternative search provider if not using Sarvam Managed Agents. |
+
+### 3. Run the app
+```bash
+npm run dev       # Development server at http://localhost:3000
+npm test          # Run 11 unit tests (privacy filter, ranking, conflicts, anomaly rules)
+npm run build     # Production build check
+npm start         # Serve production build at http://localhost:3000
+```
+
+### Optional CLI verification scripts
+```bash
+npm run spike:extract     # Re-run live Sarvam Document AI Extract on the 3 demo PDFs
+npm run spike:websearch   # Smoke test live Sarvam Managed Agents built-in web_search
+npm run spike:bulbul      # Generate live Hindi + Telugu .wav samples (saved locally)
+```
+
+---
+
+## 90-Second Demo Walkthrough
+1. **Hero (`/`):** Read the tagline (*अटका कागज़, एक्शन में।*), switch between the 3 synthetic demo documents (`←` / `→`), and click **Try a demo document**.
+2. **Supported documents (`#supported-docs`):** Click **College Fee Circular** (bilingual Hindi + English).
+3. **Verified task & source proof (`#demo`):** Inspect the **Document AI** tag, deadline countdown, total `₹45,500`, blank-signature flag, required documents checklist (*What to keep ready*), office contact (*Who to ask*), and toggle **Hide/Show highlights** or **Zoom document**.
+4. **Web context (`#demo`):** Click **Check official web** to fetch live official Indian sources ranked by `.gov.in` / `.nic.in` / `.ac.in` via **Sarvam 105B** Managed Agents.
+5. **Grounded chatbot (`Ask Kagaz`):** Open the bottom-right launcher, ask *"What is my deadline?"* (labelled *From your document*), then ask something absent like *"What is the hostel mess refund policy?"* (honest *Not found in context*).
+6. **Real upload (`#upload`):** Select any fee circular, electricity bill, or insurance PDF/image, pick its type, and click **Read with Sarvam AI ↗** — the Verified task view and `Ask Kagaz` switch to your uploaded document immediately.
+
+---
+
+## Honest Limitations (Current Build)
+- **Bulbul voice brief UI:** Hindi & Telugu audio samples are verified via CLI (`npm run spike:bulbul`), but the in-app audio playback button is not wired yet.
+- **Task closure with proof:** The follow-up/receipt-upload closure state and multi-task dashboard are not wired yet.
+- **Parse ZIP markdown:** The supplementary Document AI Parse call completes, but its `download-url` ZIP is not unpacked yet; Q&A uses extracted structured fields and anomaly analysis.
+- **Demo corpus:** All 3 built-in documents are fictional and synthetic. No auto-payment, auto-submission, or auto-sending email is performed.
