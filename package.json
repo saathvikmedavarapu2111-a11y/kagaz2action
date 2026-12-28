@@ -11,7 +11,7 @@
     "spike:bulbul": "tsx scripts/spike-bulbul.ts",
     "spike:websearch": "tsx scripts/smoke-managed-agent.ts",
     "gen:docs": "python3 scripts/generate_demo_docs.py",
-    "test": "tsx --test tests/day2.test.ts tests/day3.test.ts"
+    "test": "tsx --test tests/day2.test.ts tests/day3.test.ts tests/adv-voice-brief.test.ts"
   },
   "dependencies": {
     "lenis": "^1.3.32",

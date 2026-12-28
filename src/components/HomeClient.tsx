@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { DocumentChat } from "@/components/DocumentChat";
+import { VoiceBriefSlot } from "@/components/VoiceBriefSlot";
 import { WebContextCard } from "@/components/WebContextCard";
 import { DEMO_DOCS, type DemoDocMeta } from "@/lib/demo-catalog";
 import type {
@@ -1100,14 +1101,10 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                       </div>
                     )}
 
-                    <div className="mt-5 rounded-[2px] border border-[#E0D8CB] bg-[#F3EEE4] p-4">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046]">
-                        Voice brief (Hindi &amp; Telugu)
-                      </p>
-                      <p className="mt-1 text-[14px] leading-[1.5] text-[#575046]">
-                        {activeDoc.voicePreviewNote}
-                      </p>
-                    </div>
+                    <VoiceBriefSlot
+                      docType={uploadedDoc ? uploadedDoc.doc_type : activeDoc.id}
+                      uploadedDocId={uploadedDoc?.id ?? null}
+                    />
                   </div>
                 )}
 
