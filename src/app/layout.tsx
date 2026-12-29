@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import {
   Inter,
-  JetBrains_Mono,
   Noto_Sans_Devanagari,
   Noto_Sans_Telugu,
 } from "next/font/google";
@@ -11,11 +10,6 @@ import "./globals.css";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
 });
 
 const devanagari = Noto_Sans_Devanagari({
@@ -44,7 +38,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable} ${devanagari.variable} ${telugu.variable}`}
+      className={`${inter.variable} ${devanagari.variable} ${telugu.variable}`}
     >
       <body className="min-h-screen bg-[#FDFBF7] text-[#181512] antialiased">
         <SmoothScroll />

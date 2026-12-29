@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/store";
 import {
   callSarvamChat,
   SarvamApiError,
@@ -8,7 +9,7 @@ import {
   type SarvamChatMessage,
 } from "@/lib/sarvam/chat";
 import type { DocTypeId, SarvamExtractResultEnvelope } from "@/lib/sarvam/types";
-import { getUploadedDoc } from "@/lib/uploads/store";
+import { canAccessUploadedDoc, getUploadedDoc } from "@/lib/uploads/store";
 import { getCachedWebContext } from "@/lib/web-context/cache";
 import { classifyAnswerSources } from "@/lib/web-context/sanitize";
 import type { ChatApiResponse, ChatTurn, WebContextResult } from "@/lib/web-context/types";
@@ -55,6 +56,9 @@ export async function POST(req: NextRequest) {
 
   // Path A: User-uploaded document read by Sarvam Document AI (100% Sarvam-only)
   if (typeof body.uploadedDocId === "string" && body.uploadedDocId.trim()) {
+    const token = req.cookies.get(SESSION_COOKIE)?.value;
+    const userId = verifySessionToken(token)?.id ?? null;
+
     const uploaded = getUploadedDoc(body.uploadedDocId.trim());
     if (!uploaded) {
       return NextResponse.json(
@@ -62,14 +66,35 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       );
     }
+    if (!canAccessUploadedDoc(uploaded, userId)) {
+      return NextResponse.json(
+        { error: "Access denied for this document." },
+        { status: 403 }
+      );
+    }
+
+    const uploadedWebContext: WebContextResult | null = getCachedWebContext(
+      `up:${uploaded.id}`
+    );
+    const uploadedWebBlock =
+      uploadedWebContext && uploadedWebContext.findings.length > 0
+        ? uploadedWebContext.findings.map((f) => ({
+            title: f.title,
+            url: f.url,
+            domain: f.domain,
+            source_type: f.source_type,
+            summary: f.summary,
+            fetched_at_ist: f.fetched_at_ist,
+          }))
+        : [];
 
     const systemPrompt = [
       "You are Kagaz, a warm, cozy, practical assistant inside Kagaz2Action powered by Sarvam Document AI and Sarvam 105B.",
       "The user uploaded a real document. Answer strictly from the Sarvam Document AI output below.",
       "STRICT GROUNDING RULES — NEVER BREAK THESE:",
-      "1. Answer ONLY from uploaded_document_fields, parsed_document_text, and verified_analysis below. Do NOT invent deadlines, amounts, names, emails, phone numbers, URLs, or eligibility rules.",
-      '2. Always start factual answers naturally with "From your document: ...".',
-      '3. If the answer is NOT present in uploaded_document_fields or parsed_document_text, reply clearly starting with "I could not find this in your document or verified web context." and explain what is missing.',
+      "1. Answer ONLY from uploaded_document_fields, parsed_document_text, verified_analysis, and web_context_findings below. Do NOT invent deadlines, amounts, names, emails, phone numbers, URLs, or eligibility rules.",
+      '2. Always label your source naturally: "From your document: ..." for document facts, "From the official website: ..." (with exact markdown link [domain](url)) for web_context_findings, or "From your document and the official website: ..." when combining both.',
+      '3. If the answer is NOT present in uploaded_document_fields, parsed_document_text, or web_context_findings, reply clearly starting with "I could not find this in your document or verified web context." and explain what is missing.',
       "4. Never claim that a payment, submission, email, dispute, or renewal has been completed.",
       "5. Reply in the SAME language/style as the user's latest message: English, Hindi (Devanagari), Hinglish, or Telugu. Keep answers short, warm, clear, and action-oriented (usually 2 to 5 concise lines). End with one practical next step when relevant.",
       "6. Never output internal field keys like signature_present or raw JSON unless the user explicitly asks.",
@@ -89,6 +114,8 @@ export async function POST(req: NextRequest) {
             low_confidence_fields: uploaded.analysis.low_confidence_fields,
           },
           parsed_document_text: uploaded.parsed_text || "(No additional text blocks returned; rely strictly on uploaded_document_fields.)",
+          web_context_findings: uploadedWebBlock,
+          web_conflicts: uploadedWebContext?.conflicts ?? [],
         },
         null,
         2
@@ -110,11 +137,18 @@ export async function POST(req: NextRequest) {
         maxTokens: 2048,
       });
       const classified = classifyAnswerSources(content);
+      const usedUrls = uploadedWebBlock
+        .filter((f) => content.includes(f.url) || content.includes(f.domain))
+        .map((f) => f.url);
       const payload: ChatApiResponse = {
         reply: content,
-        source_kind: classified.unavailable ? "unavailable" : "document",
-        used_urls: [],
-        conflict_detected: false,
+        source_kind: classified.unavailable
+          ? "unavailable"
+          : uploadedWebBlock.length > 0
+            ? classified.source_kind
+            : "document",
+        used_urls: usedUrls,
+        conflict_detected: classified.conflict_detected,
         unavailable: classified.unavailable,
         model,
       };

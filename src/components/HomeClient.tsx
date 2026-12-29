@@ -2,6 +2,11 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import {
+  AUTH_ROLE_LABELS,
+  AuthModal,
+  type AuthUser,
+} from "@/components/AuthModal";
 import { DocumentChat } from "@/components/DocumentChat";
 import { VoiceBriefSlot } from "@/components/VoiceBriefSlot";
 import { WebContextCard } from "@/components/WebContextCard";
@@ -182,8 +187,39 @@ function extractHighlightBoxes(
   return boxes;
 }
 
+type ActiveSource =
+  | { kind: "demo"; docId: DocTypeId }
+  | { kind: "upload"; uploadId: string };
+
+type UploadedDocView = UploadedDocRecord & { cached?: boolean };
+
+const GUEST_UPLOADS_KEY = "k2a_guest_uploads_v1";
+
+function readGuestUploads(): UploadedDocView[] {
+  try {
+    const raw = window.sessionStorage.getItem(GUEST_UPLOADS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as UploadedDocView[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestUploads(docs: UploadedDocView[]): void {
+  try {
+    window.sessionStorage.setItem(GUEST_UPLOADS_KEY, JSON.stringify(docs));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function HomeClient({ apiConfigured }: HomeClientProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [activeSource, setActiveSource] = useState<ActiveSource>({
+    kind: "demo",
+    docId: DEMO_DOCS[0].id,
+  });
   const [loadingDoc, setLoadingDoc] = useState<DocTypeId | null>(null);
   const [resultsByDoc, setResultsByDoc] = useState<
     Partial<Record<DocTypeId, SarvamExtractResultEnvelope>>
@@ -200,41 +236,146 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
     file: File;
     name: string;
     sizeKb: string;
-    previewUrl: string | null;
   } | null>(null);
   const [uploadDocType, setUploadDocType] = useState<DocTypeId>("college-fee-circular");
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadedDoc, setUploadedDoc] = useState<
-    (UploadedDocRecord & { previewUrl?: string | null; cached?: boolean }) | null
-  >(null);
-  const [webContextByDoc, setWebContextByDoc] = useState<
-    Partial<Record<DocTypeId, WebContextResult>>
+  const [userUploads, setUserUploads] = useState<UploadedDocView[]>([]);
+  const [guestUploads, setGuestUploads] = useState<UploadedDocView[]>([]);
+  const [webContextByKey, setWebContextByKey] = useState<
+    Record<string, WebContextResult>
   >({});
-  const [webLoadingDoc, setWebLoadingDoc] = useState<DocTypeId | null>(null);
-  const [webErrorByDoc, setWebErrorByDoc] = useState<
-    Partial<Record<DocTypeId, string>>
-  >({});
+  const [webLoadingKey, setWebLoadingKey] = useState<string | null>(null);
+  const [webErrorByKey, setWebErrorByKey] = useState<Record<string, string>>({});
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signup");
 
   const heroBgRef = useRef<HTMLDivElement | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
 
-  const activeDoc: DemoDocMeta = DEMO_DOCS[activeIndex];
-  const activeResult = resultsByDoc[activeDoc.id] ?? null;
-  const activeWebContext = webContextByDoc[activeDoc.id] ?? null;
-  const activeWebError = webErrorByDoc[activeDoc.id] ?? null;
+  const visibleUploads = user ? userUploads : guestUploads;
+  const uploadedDoc: UploadedDocView | null =
+    activeSource.kind === "upload"
+      ? visibleUploads.find((u) => u.id === activeSource.uploadId) ?? null
+      : null;
+  const activeDoc: DemoDocMeta =
+    DEMO_DOCS.find(
+      (d) => d.id === (activeSource.kind === "demo" ? activeSource.docId : DEMO_DOCS[activeIndex].id)
+    ) ?? DEMO_DOCS[activeIndex];
+  const activeResult = uploadedDoc ? null : (resultsByDoc[activeDoc.id] ?? null);
+  const webKey = uploadedDoc ? `up:${uploadedDoc.id}` : `doc:${activeDoc.id}`;
+  const activeWebContext = webContextByKey[webKey] ?? null;
+  const activeWebError = webErrorByKey[webKey] ?? null;
+  const uploadedFileUrl = uploadedDoc
+    ? `/api/documents/file?id=${encodeURIComponent(uploadedDoc.id)}`
+    : null;
+  const uploadedIsPdf = Boolean(
+    uploadedDoc &&
+      (uploadedDoc.mime_type === "application/pdf" ||
+        uploadedDoc.filename.toLowerCase().endsWith(".pdf"))
+  );
 
-  // Check cached Web Context quietly when switching documents (never wastes API calls)
+  // Load current signed-in session on mount
   useEffect(() => {
-    if (webContextByDoc[activeDoc.id]) return;
     let cancelled = false;
-    fetch(`/api/web-context?doc=${activeDoc.id}`)
+    fetch("/api/auth/session")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { user?: AuthUser | null } | null) => {
+        if (cancelled) return;
+        const nextUser = data && "user" in data ? (data.user ?? null) : null;
+        setUser(nextUser);
+        if (!nextUser) {
+          const g = readGuestUploads();
+          setGuestUploads(g);
+          if (g.length > 0) {
+            setActiveSource({ kind: "upload", uploadId: g[0].id });
+          }
+        }
+        setSessionReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setSessionReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load signed-in user's persisted uploads whenever the authenticated user changes
+  useEffect(() => {
+    if (!sessionReady) return;
+    if (!user) {
+      setUserUploads([]);
+      return;
+    }
+    // Never expose guest uploads to a signed-in account
+    setGuestUploads([]);
+    try {
+      window.sessionStorage.removeItem(GUEST_UPLOADS_KEY);
+    } catch {
+      // ignore
+    }
+
+    let cancelled = false;
+    fetch("/api/documents/upload")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { documents?: UploadedDocView[] } | null) => {
+        if (cancelled) return;
+        const docs = Array.isArray(data?.documents) ? data.documents : [];
+        setUserUploads(docs);
+        setActiveSource((prev) => {
+          if (prev.kind === "upload" && docs.some((d) => d.id === prev.uploadId)) {
+            return prev;
+          }
+          if (docs.length > 0) {
+            return { kind: "upload", uploadId: docs[0].id };
+          }
+          return { kind: "demo", docId: DEMO_DOCS[0].id };
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setUserUploads([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, sessionReady]);
+
+  const openAuth = (mode: "signin" | "signup") => {
+    setMobileMenuOpen(false);
+    setAuthMode(mode);
+    setAuthOpen(true);
+  };
+
+  const handleSignOut = async () => {
+    setMobileMenuOpen(false);
+    try {
+      await fetch("/api/auth/signout", { method: "POST" });
+    } finally {
+      setUser(null);
+      setUserUploads([]);
+      setWebContextByKey({});
+      setWebErrorByKey({});
+      setActiveSource({ kind: "demo", docId: DEMO_DOCS[0].id });
+    }
+  };
+
+  // Check cached Web Context quietly when switching active document (never wastes API calls)
+  useEffect(() => {
+    if (webContextByKey[webKey]) return;
+    let cancelled = false;
+    const query = uploadedDoc
+      ? `/api/web-context?uploadedDocId=${encodeURIComponent(uploadedDoc.id)}`
+      : `/api/web-context?doc=${activeDoc.id}`;
+    fetch(query)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled || !data || !data.status) return;
-        setWebContextByDoc((prev) => ({
+        setWebContextByKey((prev) => ({
           ...prev,
-          [activeDoc.id]: data as WebContextResult,
+          [webKey]: data as WebContextResult,
         }));
       })
       .catch(() => {
@@ -243,7 +384,7 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
     return () => {
       cancelled = true;
     };
-  }, [activeDoc.id, webContextByDoc]);
+  }, [webKey, uploadedDoc, activeDoc.id, webContextByKey]);
 
   useEffect(() => {
     let rafId = 0;
@@ -292,7 +433,9 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
   };
 
   const handleCycle = (delta: number) => {
-    setActiveIndex((prev) => (prev + delta + DEMO_DOCS.length) % DEMO_DOCS.length);
+    const nextIdx = (activeIndex + delta + DEMO_DOCS.length) % DEMO_DOCS.length;
+    setActiveIndex(nextIdx);
+    setActiveSource({ kind: "demo", docId: DEMO_DOCS[nextIdx].id });
     setErrorInfo(null);
   };
 
@@ -303,12 +446,13 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
   ) => {
     const idx = DEMO_DOCS.findIndex((d) => d.id === doc.id);
     if (idx !== -1) setActiveIndex(idx);
+    setActiveSource({ kind: "demo", docId: doc.id });
     setMobileMenuOpen(false);
 
     setLoadingDoc(doc.id);
     setErrorInfo(null);
     try {
-      const res = await fetch(`/api/extract-spike?doc=${doc.id}`);
+      const res = await fetch(`/api/documents/demo?doc=${doc.id}`);
       if (!res.ok) throw new Error("Unable to load demo task right now.");
       const data = (await res.json()) as SarvamExtractResultEnvelope;
       setResultsByDoc((prev) => ({ ...prev, [doc.id]: data }));
@@ -330,30 +474,34 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
   };
 
   const handleFetchWebContext = async (refresh = false) => {
-    const docId = activeDoc.id;
-    setWebLoadingDoc(docId);
-    setWebErrorByDoc((prev) => ({ ...prev, [docId]: undefined }));
+    const key = webKey;
+    setWebLoadingKey(key);
+    setWebErrorByKey((prev) => ({ ...prev, [key]: "" }));
     try {
       const res = await fetch("/api/web-context", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ doc: docId, refresh }),
+        body: JSON.stringify(
+          uploadedDoc
+            ? { uploadedDocId: uploadedDoc.id, refresh }
+            : { doc: activeDoc.id, refresh }
+        ),
       });
       const data = (await res.json()) as WebContextResult & { error?: string };
       if (!res.ok && !data.status) {
         throw new Error(data.error ?? "Could not fetch official web context.");
       }
-      setWebContextByDoc((prev) => ({ ...prev, [docId]: data }));
+      setWebContextByKey((prev) => ({ ...prev, [key]: data }));
     } catch (err) {
-      setWebErrorByDoc((prev) => ({
+      setWebErrorByKey((prev) => ({
         ...prev,
-        [docId]:
+        [key]:
           err instanceof Error
             ? err.message
             : "Could not check official sources right now.",
       }));
     } finally {
-      setWebLoadingDoc(null);
+      setWebLoadingKey(null);
     }
   };
 
@@ -364,13 +512,16 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
       setSelectedFile(null);
       return;
     }
-    const isImg = file.type.startsWith("image/");
-    const previewUrl = isImg ? URL.createObjectURL(file) : null;
+    const allowed = /\.(pdf|png|jpe?g|webp)$/i.test(file.name);
+    if (!allowed) {
+      setSelectedFile(null);
+      setUploadError("Unsupported file type. Please choose a PDF, PNG, JPG, or WebP document.");
+      return;
+    }
     setSelectedFile({
       file,
       name: file.name,
       sizeKb: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-      previewUrl,
     });
   };
 
@@ -386,16 +537,22 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
         method: "POST",
         body: form,
       });
-      const data = (await res.json()) as UploadedDocRecord & {
+      const data = (await res.json()) as UploadedDocView & {
         error?: string;
-        cached?: boolean;
       };
       if (!res.ok || data.error) {
         throw new Error(data.error ?? "Sarvam Document AI could not read this file.");
       }
-      setUploadedDoc({ ...data, previewUrl: selectedFile.previewUrl });
-      const idx = DEMO_DOCS.findIndex((d) => d.id === uploadDocType);
-      if (idx !== -1) setActiveIndex(idx);
+      if (user) {
+        setUserUploads((prev) => [data, ...prev.filter((u) => u.id !== data.id)]);
+      } else {
+        setGuestUploads((prev) => {
+          const next = [data, ...prev.filter((u) => u.id !== data.id)];
+          writeGuestUploads(next);
+          return next;
+        });
+      }
+      setActiveSource({ kind: "upload", uploadId: data.id });
       const el = document.getElementById("demo");
       if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
@@ -407,6 +564,26 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
     } finally {
       setUploadingDoc(false);
     }
+  };
+
+  const handleRemoveUpload = async (docIdToRemove: string) => {
+    try {
+      await fetch(`/api/documents/upload?id=${encodeURIComponent(docIdToRemove)}`, {
+        method: "DELETE",
+      });
+    } catch {
+      // still remove from UI state
+    }
+    if (user) {
+      setUserUploads((prev) => prev.filter((u) => u.id !== docIdToRemove));
+    } else {
+      setGuestUploads((prev) => {
+        const next = prev.filter((u) => u.id !== docIdToRemove);
+        writeGuestUploads(next);
+        return next;
+      });
+    }
+    setActiveSource({ kind: "demo", docId: activeDoc.id });
   };
 
   const isLoadingAny = loadingDoc !== null;
@@ -528,19 +705,59 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
               {apiConfigured ? "Live" : "Demo data"}
             </span>
 
-            <button
-              type="button"
-              disabled={isLoadingAny}
-              onClick={() => handleTryDemo(activeDoc, "nav", "demo")}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] px-3.5 text-[12px] font-semibold transition-colors disabled:opacity-60 cursor-pointer ${
-                scrolledPastHero || mobileMenuOpen
-                  ? "bg-[#181512] text-[#FDFBF7] hover:bg-[#2F2923]"
-                  : "bg-[#FDFBF7] text-[#181512] hover:bg-[#F3EEE4]"
-              }`}
-            >
-              <span>{loadingDoc === activeDoc.id ? "Loading…" : "Try demo"}</span>
-              <span aria-hidden="true">↗</span>
-            </button>
+            {user ? (
+              <div className="flex items-center gap-2">
+                <span
+                  className={`hidden whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-[12px] font-medium md:inline-flex md:items-center md:gap-1.5 ${
+                    scrolledPastHero || mobileMenuOpen
+                      ? "border-[#C7BDAE] bg-[#F3EEE4] text-[#181512]"
+                      : "border-[#FDFBF7]/35 bg-[#181512]/40 text-[#FDFBF7]"
+                  }`}
+                >
+                  <span className="max-w-[130px] truncate">{user.name}</span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-75">
+                    {AUTH_ROLE_LABELS[user.role]}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-[2px] border px-3 text-[12px] font-semibold transition-colors cursor-pointer ${
+                    scrolledPastHero || mobileMenuOpen
+                      ? "border-[#181512] text-[#181512] hover:bg-[#181512] hover:text-[#FDFBF7]"
+                      : "border-[#FDFBF7]/45 text-[#FDFBF7] hover:bg-[#FDFBF7]/15"
+                  }`}
+                >
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openAuth("signin")}
+                  className={`hidden h-9 shrink-0 items-center whitespace-nowrap rounded-[2px] border px-3 text-[12px] font-semibold transition-colors sm:inline-flex cursor-pointer ${
+                    scrolledPastHero || mobileMenuOpen
+                      ? "border-[#C7BDAE] text-[#181512] hover:border-[#181512]"
+                      : "border-[#FDFBF7]/40 text-[#FDFBF7] hover:bg-[#FDFBF7]/10"
+                  }`}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuth("signup")}
+                  className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] px-3.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+                    scrolledPastHero || mobileMenuOpen
+                      ? "bg-[#181512] text-[#FDFBF7] hover:bg-[#2F2923]"
+                      : "bg-[#FDFBF7] text-[#181512] hover:bg-[#F3EEE4]"
+                  }`}
+                >
+                  <span>Sign up</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -577,6 +794,39 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
               <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>
                 How it works
               </a>
+              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[#E0D8CB] pt-3">
+                {user ? (
+                  <>
+                    <span className="text-[13px] font-medium text-[#575046]">
+                      {user.name} · {AUTH_ROLE_LABELS[user.role]}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      className="rounded-[2px] border border-[#181512] px-3 py-1.5 text-[12px] font-semibold text-[#181512] cursor-pointer"
+                    >
+                      Sign out
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openAuth("signin")}
+                      className="rounded-[2px] border border-[#C7BDAE] px-3 py-1.5 text-[12px] font-semibold text-[#181512] cursor-pointer"
+                    >
+                      Sign in
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAuth("signup")}
+                      className="rounded-[2px] bg-[#181512] px-3 py-1.5 text-[12px] font-semibold text-[#FDFBF7] cursor-pointer"
+                    >
+                      Sign up / Judge demo
+                    </button>
+                  </>
+                )}
+              </div>
               <span className="mt-1 inline-block w-fit rounded-[2px] border border-[#C7BDAE] px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[#575046] sm:hidden">
                 {apiConfigured ? "Live" : "Demo data"}
               </span>
@@ -639,15 +889,10 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  disabled={isLoadingAny}
-                  onClick={() => handleTryDemo(activeDoc, "hero", "demo")}
-                  className="inline-flex h-11 items-center gap-2 rounded-[2px] bg-[#FDFBF7] px-5 text-[13px] font-semibold text-[#181512] transition-colors hover:bg-[#F3EEE4] disabled:opacity-60 cursor-pointer"
+                  onClick={() => openAuth("signup")}
+                  className="inline-flex h-11 items-center gap-2 rounded-[2px] bg-[#FDFBF7] px-5 text-[13px] font-semibold text-[#181512] transition-colors hover:bg-[#F3EEE4] cursor-pointer"
                 >
-                  <span>
-                    {loadingDoc === activeDoc.id
-                      ? "Loading demo…"
-                      : "Try a demo document"}
-                  </span>
+                  <span>{user ? "Explore demo docs" : "Get started"}</span>
                   <span aria-hidden="true">↗</span>
                 </button>
                 <a
@@ -829,13 +1074,31 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
               </div>
 
               <div className="flex flex-wrap gap-2">
+                {visibleUploads.map((u) => {
+                  const selected = uploadedDoc?.id === u.id;
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => setActiveSource({ kind: "upload", uploadId: u.id })}
+                      className={`h-9 max-w-[220px] truncate rounded-[2px] border px-3 text-[12px] font-medium transition-colors cursor-pointer ${
+                        selected
+                          ? "border-[#B43628] bg-[#B43628] text-[#FDFBF7]"
+                          : "border-[#B43628]/50 bg-[#FDFBF7] text-[#B43628] hover:border-[#B43628]"
+                      }`}
+                      title={u.filename}
+                    >
+                      {u.filename}
+                    </button>
+                  );
+                })}
                 {uploadedDoc && (
                   <button
                     type="button"
-                    onClick={() => setUploadedDoc(null)}
-                    className="h-9 rounded-[2px] border border-[#B43628] bg-[#FDFBF7] px-3 text-[12px] font-medium text-[#B43628] hover:bg-[#B43628]/5 cursor-pointer"
+                    onClick={() => void handleRemoveUpload(uploadedDoc.id)}
+                    className="h-9 rounded-[2px] border border-[#C7BDAE] bg-[#FDFBF7] px-3 text-[12px] font-medium text-[#575046] hover:border-[#B43628] hover:text-[#B43628] cursor-pointer"
                   >
-                    Back to demos
+                    Remove upload
                   </button>
                 )}
                 {DEMO_DOCS.map((doc) => {
@@ -846,7 +1109,6 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                       type="button"
                       disabled={isLoadingAny}
                       onClick={() => {
-                        setUploadedDoc(null);
                         void handleTryDemo(doc, "demo-tabs");
                       }}
                       className={`h-9 rounded-[2px] border px-3 text-[12px] font-medium transition-colors disabled:opacity-60 cursor-pointer ${
@@ -876,7 +1138,7 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                     {viewEntity}
                   </span>
                   <div className="flex items-center gap-3">
-                    {highlightBoxes.length > 0 && (!uploadedDoc || uploadedDoc.previewUrl) && (
+                    {highlightBoxes.length > 0 && (!uploadedDoc || !uploadedIsPdf) && (
                       <button
                         type="button"
                         onClick={() => setShowHighlights((v) => !v)}
@@ -885,34 +1147,36 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                         {showHighlights ? "Hide highlights" : "Show highlights"}
                       </button>
                     )}
-                    {(!uploadedDoc || uploadedDoc.previewUrl) && (
-                      <button
-                        type="button"
-                        onClick={() => setZoomOpen(true)}
-                        className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#181512] underline underline-offset-4 cursor-pointer"
-                      >
-                        Zoom document
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setZoomOpen(true)}
+                      className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#181512] underline underline-offset-4 cursor-pointer"
+                    >
+                      Zoom document
+                    </button>
                   </div>
                 </div>
 
-                {uploadedDoc && !uploadedDoc.previewUrl ? (
-                  <div className="flex aspect-[794/620] w-full flex-col items-start justify-center rounded-[2px] border border-[#C7BDAE] bg-white p-8">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#575046]">
-                      PDF processed by Sarvam Document AI
-                    </span>
-                    <p className="mt-2 text-[20px] font-semibold text-[#181512]">
-                      {uploadedDoc.filename}
-                    </p>
-                    <p className="mt-2 text-[14px] text-[#575046]">
-                      {uploadedDoc.cached
-                        ? "Loaded from local hash cache."
-                        : "Extracted live with Sarvam Document AI."}
-                      {uploadedDoc.parsed_text
-                        ? " Full text is available to Ask Kagaz."
-                        : ""}
-                    </p>
+                {uploadedDoc && uploadedIsPdf && uploadedFileUrl ? (
+                  <div className="overflow-hidden rounded-[2px] border border-[#C7BDAE] bg-white">
+                    <div className="flex items-center justify-between border-b border-[#E0D8CB] bg-[#FDFBF7] px-3 py-2 text-[12px] text-[#575046]">
+                      <span className="truncate font-medium text-[#181512]">
+                        {uploadedDoc.filename}
+                      </span>
+                      <a
+                        href={uploadedFileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0 font-medium text-[#B43628] underline underline-offset-2"
+                      >
+                        Open PDF ↗
+                      </a>
+                    </div>
+                    <iframe
+                      src={`${uploadedFileUrl}#view=FitH`}
+                      title={`${uploadedDoc.filename} preview`}
+                      className="h-[680px] w-full bg-white"
+                    />
                   </div>
                 ) : (
                   <button
@@ -922,10 +1186,10 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                     className="relative block aspect-[794/1123] w-full overflow-hidden rounded-[2px] border border-[#C7BDAE] bg-white text-left cursor-zoom-in"
                   >
                     <Image
-                      src={uploadedDoc?.previewUrl ?? activeDoc.previewImage}
+                      src={uploadedFileUrl ?? activeDoc.previewImage}
                       alt={`${viewTitle} evidence document`}
                       fill
-                      unoptimized={Boolean(uploadedDoc?.previewUrl)}
+                      unoptimized={Boolean(uploadedFileUrl)}
                       sizes="(max-width: 1024px) 100vw, 50vw"
                       className="object-contain object-top"
                     />
@@ -1100,23 +1364,21 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
                         </p>
                       </div>
                     )}
-
-                    <VoiceBriefSlot
-                      docType={uploadedDoc ? uploadedDoc.doc_type : activeDoc.id}
-                      uploadedDocId={uploadedDoc?.id ?? null}
-                    />
                   </div>
                 )}
 
-                {!uploadedDoc && (
-                  <WebContextCard
-                    docTitle={activeDoc.title}
-                    loading={webLoadingDoc === activeDoc.id}
-                    result={activeWebContext}
-                    error={activeWebError}
-                    onFetch={(refresh) => void handleFetchWebContext(refresh)}
-                  />
-                )}
+                <VoiceBriefSlot
+                  docType={uploadedDoc ? uploadedDoc.doc_type : activeDoc.id}
+                  uploadedDocId={uploadedDoc?.id ?? null}
+                />
+
+                <WebContextCard
+                  docTitle={uploadedDoc ? uploadedDoc.filename : activeDoc.title}
+                  loading={webLoadingKey === webKey}
+                  result={activeWebContext}
+                  error={activeWebError || null}
+                  onFetch={(refresh) => void handleFetchWebContext(refresh)}
+                />
               </div>
             </div>
           </div>
@@ -1297,41 +1559,66 @@ export function HomeClient({ apiConfigured }: HomeClientProps) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`${activeDoc.title} enlarged view`}
+          aria-label={`${viewTitle} enlarged view`}
           className="fixed inset-0 z-[60] flex items-center justify-center bg-[#181512]/80 p-4"
           onClick={() => setZoomOpen(false)}
         >
           <div
             data-lenis-prevent
-            className="relative max-h-[92vh] w-full max-w-[820px] overflow-auto rounded-[2px] bg-[#FDFBF7] p-4"
+            className="relative max-h-[92vh] w-full max-w-[880px] overflow-auto rounded-[2px] bg-[#FDFBF7] p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-[14px] font-semibold text-[#181512]">
-                {activeDoc.title}
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="truncate text-[14px] font-semibold text-[#181512]">
+                {uploadedDoc ? uploadedDoc.filename : activeDoc.title}
               </p>
               <button
                 type="button"
                 onClick={() => setZoomOpen(false)}
-                className="rounded-[2px] border border-[#C7BDAE] px-3 py-1 text-[12px] font-medium text-[#181512] hover:border-[#181512] cursor-pointer"
+                className="shrink-0 rounded-[2px] border border-[#C7BDAE] px-3 py-1 text-[12px] font-medium text-[#181512] hover:border-[#181512] cursor-pointer"
               >
                 Close
               </button>
             </div>
-            <img
-              src={activeDoc.previewImage}
-              alt={activeDoc.title}
-              className="h-auto w-full border border-[#E0D8CB] bg-white"
-            />
+            {uploadedDoc && uploadedIsPdf && uploadedFileUrl ? (
+              <iframe
+                src={`${uploadedFileUrl}#view=FitH`}
+                title={`${uploadedDoc.filename} enlarged preview`}
+                className="h-[78vh] w-full border border-[#E0D8CB] bg-white"
+              />
+            ) : (
+              <img
+                src={uploadedFileUrl ?? activeDoc.previewImage}
+                alt={uploadedDoc ? uploadedDoc.filename : activeDoc.title}
+                className="h-auto w-full border border-[#E0D8CB] bg-white"
+              />
+            )}
           </div>
         </div>
       )}
+      {/* Sign in / Sign up modal with role details & judge demo option */}
+      <AuthModal
+        open={authOpen}
+        initialMode={authMode}
+        onClose={() => setAuthOpen(false)}
+        onAuthenticated={(signedUser, openDemoDoc) => {
+          setUser(signedUser);
+          if (openDemoDoc) {
+            const target = DEMO_DOCS.find((d) => d.id === openDemoDoc);
+            if (target) {
+              void handleTryDemo(target, "auth-demo", "demo");
+            }
+          }
+        }}
+        onLaunchJudgeDemo={(doc) => {
+          void handleTryDemo(doc, "auth-demo", "demo");
+        }}
+      />
       {/* Cozy floating document assistant */}
       <DocumentChat
         activeDoc={activeDoc}
-        hasWebContext={Boolean(
-          !uploadedDoc && activeWebContext && activeWebContext.findings.length > 0
-        )}
+        ownerScope={user ? `u:${user.id}` : "guest"}
+        hasWebContext={Boolean(activeWebContext && activeWebContext.findings.length > 0)}
         uploadedDoc={
           uploadedDoc
             ? {

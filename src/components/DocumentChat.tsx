@@ -26,6 +26,7 @@ interface DocumentChatProps {
   activeDoc: DemoDocMeta;
   hasWebContext: boolean;
   uploadedDoc?: UploadedChatContext | null;
+  ownerScope?: string;
 }
 
 const CHAT_HEADERS: Record<DocTypeId, string> = {
@@ -153,6 +154,7 @@ export function DocumentChat({
   activeDoc,
   hasWebContext,
   uploadedDoc = null,
+  ownerScope = "guest",
 }: DocumentChatProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -166,14 +168,41 @@ export function DocumentChat({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const contextKey = uploadedDoc ? `up:${uploadedDoc.id}` : `demo:${activeDoc.id}`;
+  const storageKey = `k2a_chat:${ownerScope}`;
   const effectiveDocType: DocTypeId = uploadedDoc ? uploadedDoc.docType : activeDoc.id;
   const headerTitle = uploadedDoc
-    ? `Ask about ${uploadedDoc.filename}`
+    ? `Reading: ${uploadedDoc.filename}`
     : CHAT_HEADERS[activeDoc.id];
   const headerEyebrow = uploadedDoc
-    ? "Uploaded document · Sarvam 105B"
+    ? "Your uploaded document · Sarvam 105B"
     : `${activeDoc.shortLabel} · Sarvam 105B`;
   const messages = historyByKey[contextKey] ?? [];
+
+  // Load owner-scoped chat history when user/guest scope changes
+  useEffect(() => {
+    try {
+      const store = ownerScope === "guest" ? window.sessionStorage : window.localStorage;
+      const raw = store.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, UiMessage[]>;
+        setHistoryByKey(parsed && typeof parsed === "object" ? parsed : {});
+      } else {
+        setHistoryByKey({});
+      }
+    } catch {
+      setHistoryByKey({});
+    }
+    setLastFailedPrompt(null);
+  }, [ownerScope, storageKey]);
+
+  const persistHistory = (next: Record<string, UiMessage[]>) => {
+    try {
+      const store = ownerScope === "guest" ? window.sessionStorage : window.localStorage;
+      store.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -256,10 +285,14 @@ export function DocumentChat({
         content: data.reply,
         sourceKind: data.source_kind ?? "document",
       };
-      setHistoryByKey((prev) => ({
-        ...prev,
-        [key]: [...nextHistory, botMsg],
-      }));
+      setHistoryByKey((prev) => {
+        const next = {
+          ...prev,
+          [key]: [...nextHistory, botMsg],
+        };
+        persistHistory(next);
+        return next;
+      });
     } catch (err) {
       const errMsg =
         err instanceof Error ? err.message : "Something went wrong. Please retry.";
@@ -317,7 +350,7 @@ export function DocumentChat({
       {open && (
         <aside
           role="dialog"
-          aria-label={CHAT_HEADERS[activeDoc.id]}
+          aria-label={headerTitle}
           className="fixed inset-x-0 bottom-0 z-50 flex h-[84dvh] flex-col overflow-hidden rounded-t-[6px] border border-[#C7BDAE] bg-[#FDFBF7] shadow-[0_20px_60px_rgba(24,21,18,0.24)] sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[580px] sm:max-h-[calc(100dvh-112px)] sm:w-[392px] sm:rounded-[3px]"
         >
           {/* Header with active document context */}
@@ -352,9 +385,7 @@ export function DocumentChat({
                   <span className="font-medium">
                     {uploadedDoc ? uploadedDoc.filename : `your ${activeDoc.shortLabel}`}
                   </span>
-                  {!uploadedDoc && hasWebContext
-                    ? " and the verified official web context"
-                    : ""}
+                  {hasWebContext ? " and the verified official web context" : ""}
                   . Ask in English, Hindi, Hinglish, or Telugu.
                 </div>
 

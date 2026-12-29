@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/store";
 import {
   callSarvamChat,
   SarvamApiError,
@@ -11,6 +12,7 @@ import {
   SarvamManagedAgentError,
 } from "@/lib/sarvam/managed-agents";
 import type { DocTypeId, SarvamExtractResultEnvelope } from "@/lib/sarvam/types";
+import { canAccessUploadedDoc, getUploadedDoc } from "@/lib/uploads/store";
 import { getCachedWebContext, setCachedWebContext } from "@/lib/web-context/cache";
 import { detectWebConflicts } from "@/lib/web-context/conflicts";
 import {
@@ -64,6 +66,21 @@ function parseQueryLines(raw: string): string[] {
 }
 
 export async function GET(req: NextRequest) {
+  const uploadedDocId = req.nextUrl.searchParams.get("uploadedDocId")?.trim();
+  if (uploadedDocId) {
+    const token = req.cookies.get(SESSION_COOKIE)?.value;
+    const userId = verifySessionToken(token)?.id ?? null;
+    const rec = getUploadedDoc(uploadedDocId);
+    if (!rec) {
+      return NextResponse.json({ cached: null }, { status: 200 });
+    }
+    if (!canAccessUploadedDoc(rec, userId)) {
+      return NextResponse.json({ error: "Access denied." }, { status: 403 });
+    }
+    const cached = getCachedWebContext(`up:${rec.id}`);
+    return NextResponse.json(cached ?? { cached: null }, { status: 200 });
+  }
+
   const docParam = req.nextUrl.searchParams.get("doc") as DocTypeId | null;
   if (!docParam || !ALLOWED_DOCS.has(docParam)) {
     return NextResponse.json({ error: "Invalid document type." }, { status: 400 });
@@ -78,14 +95,40 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as {
     doc?: string;
+    uploadedDocId?: string;
     refresh?: boolean;
   };
-  const docType = body.doc as DocTypeId | undefined;
-  if (!docType || !ALLOWED_DOCS.has(docType)) {
-    return NextResponse.json({ error: "Invalid document type." }, { status: 400 });
+
+  let docType: DocTypeId;
+  let cacheKey: string;
+  let envelope: { result: Record<string, unknown> } | null = null;
+
+  if (typeof body.uploadedDocId === "string" && body.uploadedDocId.trim()) {
+    const token = req.cookies.get(SESSION_COOKIE)?.value;
+    const userId = verifySessionToken(token)?.id ?? null;
+    const rec = getUploadedDoc(body.uploadedDocId.trim());
+    if (!rec) {
+      return NextResponse.json(
+        { error: "Uploaded document not found." },
+        { status: 404 }
+      );
+    }
+    if (!canAccessUploadedDoc(rec, userId)) {
+      return NextResponse.json({ error: "Access denied." }, { status: 403 });
+    }
+    docType = rec.doc_type;
+    cacheKey = `up:${rec.id}`;
+    envelope = { result: rec.result };
+  } else {
+    const dt = body.doc as DocTypeId | undefined;
+    if (!dt || !ALLOWED_DOCS.has(dt)) {
+      return NextResponse.json({ error: "Invalid document type." }, { status: 400 });
+    }
+    docType = dt;
+    cacheKey = `doc:${docType}`;
+    envelope = loadExtractedEnvelope(docType);
   }
 
-  const envelope = loadExtractedEnvelope(docType);
   if (!envelope) {
     const res: WebContextResult = {
       status: "error",
@@ -102,7 +145,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(res, { status: 404 });
   }
 
-  const cacheKey = `doc:${docType}`;
   if (!body.refresh) {
     const cached = getCachedWebContext(cacheKey);
     if (cached) return NextResponse.json(cached, { status: 200 });

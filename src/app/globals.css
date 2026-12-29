@@ -13,8 +13,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-telugu), "Inter", "Helvetica Neue", Arial, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", Menlo, monospace;
+  --font-sans: "Helvetica Neue", Helvetica, var(--font-inter), var(--font-devanagari), var(--font-telugu), Arial, sans-serif;
+  --font-mono: "Helvetica Neue", Helvetica, var(--font-inter), var(--font-devanagari), var(--font-telugu), Arial, sans-serif;
 }
 
 html {
